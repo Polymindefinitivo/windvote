@@ -1,11 +1,12 @@
 """Command line:  python -m windvote solve PHerc0332 out/ --sense -1"""
 import argparse
 import json
+from pathlib import Path
 
 import numpy as np
 
 from . import check as checking
-from . import export, opendata, pipeline, render, sheet
+from . import export, ink, opendata, pipeline, render, sheet
 
 
 def main():
@@ -53,6 +54,14 @@ def main():
     look.add_argument("image", help="png to write")
     look.add_argument("--voxel", type=int, default=4, help="pixel size in fit voxels: 1, 2, 4 or 8")
     look.add_argument("--ink", action="store_true", help="read the public 3D ink map of the scroll instead of the scan")
+    read = commands.add_parser("read", help="ink on an unrolled sheet, with the public 9 um models (needs PyTorch, not a GPU)")
+    read.add_argument("scroll", help="name in the open data")
+    read.add_argument("folder", help="tifxyz folder, best after `settle`")
+    read.add_argument("output", help="folder to write one .npy and one .png per model to; an interrupted run carries on from it")
+    read.add_argument("--model", nargs="+", required=True, help="checkpoints, e.g. argus-v3.pth reader-v4.pth")
+    read.add_argument("--zoom", type=int, default=1, help="2 for small handwriting, letters of 2-3 mm")
+    read.add_argument("--shift", type=float, default=ink.ON_THE_INK, help="fit voxels outwards from the mesh to the layers read")
+    read.add_argument("--part", type=int, nargs=4, metavar=("R0", "R1", "C0", "C1"), help="only these rows and columns of the mesh")
     args = parser.parse_args()
 
     if args.command == "solve":
@@ -74,6 +83,14 @@ def main():
     if args.command == "render":
         points, step = render.read_tifxyz(args.folder)
         render.save_png(args.image, *render.render(opendata.Scroll(args.scroll), points, step, args.voxel, ink=args.ink))
+        return
+    if args.command == "read":
+        points, step = render.read_tifxyz(args.folder)
+        if args.part:
+            points = points[slice(*args.part[:2]), slice(*args.part[2:])]
+        readers = {Path(path).stem: ink.Reader(path) for path in args.model}
+        for name, image in ink.read_sheet(args.output, opendata.Scroll(args.scroll), points, step, readers, args.zoom, args.shift).items():
+            ink.save_picture(Path(args.output) / f"{name}.png", image)
         return
     result = sheet.load(args.result)
     if args.command == "check":

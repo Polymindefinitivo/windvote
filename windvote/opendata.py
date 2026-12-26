@@ -4,6 +4,7 @@ Units.  Everything downstream is measured in *fit voxels*, the 9.4-9.6 um voxels
 official spiral fit: level 2 of the 2.4 um scans, level 0 of the 9.4 um scans.  The winding
 field lives on *cells* of 8 fit voxels (about 77 um).
 """
+import collections
 import concurrent.futures
 import functools
 import http.client
@@ -11,6 +12,7 @@ import itertools
 import json
 import math
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -46,6 +48,33 @@ def listing(prefix):
     return folders, re.findall(r"<Key>([^<]*)</Key>", text)
 
 
+class Kept:
+    """The newest results of `work`, up to `room` of them.  Threads that want the same one at the same
+    time wait for a single request."""
+
+    def __init__(self, work, room):
+        self.work, self.room, self.lock = work, room, threading.Lock()
+        self.kept = collections.OrderedDict()
+
+    def __call__(self, key):
+        with self.lock:
+            answer = self.kept.pop(key, None)
+            new = answer is None
+            if new:
+                answer = concurrent.futures.Future()
+            self.kept[key] = answer                              # the newest goes last
+            if len(self.kept) > self.room:
+                self.kept.popitem(last=False)
+        if new:
+            try:
+                answer.set_result(self.work(key))
+            except BaseException as error:
+                with self.lock:
+                    self.kept.pop(key, None)
+                answer.set_exception(error)
+        return answer.result()
+
+
 class Zarr:
     """One level of a public zarr v2 array, read in parallel."""
 
@@ -74,9 +103,9 @@ class Zarr:
 
     def remember(self, megabytes=512):
         """Keeps the last chunks read in memory, up to `megabytes`, for overlapping reads."""
-        if not hasattr(self._chunk, "cache_info"):
+        if not isinstance(self._chunk, Kept):
             size = math.prod(self.chunks) * self.dtype.itemsize
-            self._chunk = functools.lru_cache(max(megabytes * 2**20 // size, 1))(self._chunk)
+            self._chunk = Kept(self._chunk, max(megabytes * 2**20 // size, 1))
         return self
 
     def read(self, box, workers=48):

@@ -16,6 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+read = ["torch"]                             # only for `windvote read`
 test = ["pytest"]
 
 [tool.setuptools]

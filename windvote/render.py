@@ -43,7 +43,7 @@ def _each_tile(work, rows, columns, threads=8):
         list(pool.map(work, itertools.product(rows, columns)))
 
 
-def surface_volume(scan, points, step, pixel=1., depths=range(-10, 11), columns=None, tile=256, voxel=1):
+def surface_volume(scan, points, step, pixel=1., depths=range(-10, 11), columns=None, tile=256, voxel=1, rows=None):
     """The scan resampled around the sheet, the input of the public ink models.
 
     scan    Zarr whose voxels are `voxel` fit voxels wide
@@ -51,23 +51,22 @@ def surface_volume(scan, points, step, pixel=1., depths=range(-10, 11), columns=
     pixel   spacing of the result in fit voxels, the same in all three directions
     depths  layers, in pixels along (column direction x row direction), the order of the
             published surface volumes
-    columns (first, last) pixel columns wanted, default all
+    columns, rows  (first, last) pixels wanted, default all
     Returns uint8 [depth, row, column], 0 where there is no sheet.
     """
     step, pixel = step / voxel, pixel / voxel
-    height, width = (int(n * step / pixel) for n in points.shape[:2])
-    first, last = columns or (0, width)
-    last = min(last, width)
-    skip = max(int(first * pixel / step) - 4, 0)                # only the nodes near the wanted columns
-    points = points[:, skip:int(last * pixel / step) + 5]
+    size = [int(n * step / pixel) for n in points.shape[:2]]
+    (top, bottom), (first, last) = ((a, min(b, n)) for (a, b), n in zip((rows or (0, size[0]), columns or (0, size[1])), size))
+    above, skip = (max(int(a * pixel / step) - 4, 0) for a in (top, first))     # only the nodes near the wanted pixels
+    points = points[above:int(bottom * pixel / step) + 5, skip:int(last * pixel / step) + 5]
     p, normal = _nodes(np.where(points[..., :1] >= 0, (points + .5) / voxel - .5, -1))
-    out = np.zeros((len(depths), height, last - first), np.uint8)
+    out = np.zeros((len(depths), bottom - top, last - first), np.uint8)
     scan.remember()
 
     def work(corner):
         r, c = corner
-        rows, cols = np.arange(r, min(r + tile, height)), np.arange(c, min(c + tile, last))
-        at = np.meshgrid((rows + .5) * pixel / step - .5, (cols + .5) * pixel / step - .5 - skip, indexing="ij")
+        rows, cols = np.arange(r, min(r + tile, bottom)), np.arange(c, min(c + tile, last))
+        at = np.meshgrid((rows + .5) * pixel / step - .5 - above, (cols + .5) * pixel / step - .5 - skip, indexing="ij")
         low = [max(int(q.min()) - 1, 0) for q in at]
         cut = tuple(slice(a, int(q.max()) + 3) for a, q in zip(low, at))
         at = [q - a for q, a in zip(at, low)]
@@ -86,9 +85,9 @@ def surface_volume(scan, points, step, pixel=1., depths=range(-10, 11), columns=
                       len(depths), np.asarray(depths, np.float32), layers)
         block = np.zeros((len(depths), *on.shape), np.uint8)
         block[:, on] = layers
-        out[:, rows[0]:rows[-1] + 1, cols[0] - first:cols[-1] - first + 1] = block
+        out[:, rows[0] - top:rows[-1] - top + 1, cols[0] - first:cols[-1] - first + 1] = block
 
-    _each_tile(work, range(0, height, tile), range(first, last, tile))
+    _each_tile(work, range(top, bottom, tile), range(first, last, tile))
     return out
 
 
