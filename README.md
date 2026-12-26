@@ -28,10 +28,10 @@ scroll. The spiral of the team, fitted with many annotations, shows the same tex
 
 ![The same text on the windvote sheet and on the spiral of the team](docs/ink_paris4.png)
 
-It is part of one sheet of 2.3 m × 27 mm without a cut: the inner 53 windings of this stretch of the scroll, about thirty columns of
+It is part of one sheet of 3.1 m × 27 mm without a cut: the inner 62 windings of this stretch of the scroll, about forty columns of
 text in a row, down to the blank papyrus after the last one.
 
-![2.3 metres of Scroll 1 in one piece, about thirty columns of text](docs/ink_paris4_strip.png)
+![3.1 metres of Scroll 1 in one piece, about forty columns of text](docs/ink_paris4_strip.png)
 
 For 77 cm, in the middle of it, we compared the sheet with the published segments w028–w045: 98.6 % of its points lie within 77 µm
 of them.
@@ -170,6 +170,7 @@ carries on where it stopped. Fibre maps are used when the scroll has them, predi
 surfaces otherwise. Axis (when none is published) and rolling sense are found out from the
 maps; `--axis` and `--sense` override them. Every point gets a confidence, and
 `rays --best 0.5` writes constraints for the surest half only. 8 GB of memory are enough.
+Tested with Python 3.10 and 3.13; the newest fibre maps (PHerc1667, for one) need 3.12 or newer, because their codec does.
 
 ## Limits
 

@@ -273,3 +273,11 @@ def test_a_download_that_breaks_off_is_repeated(monkeypatch):
     with pytest.raises(urllib.error.HTTPError):
         opendata.fetch("other/key")
     assert len(asked) == 4                                                   # a missing chunk is no reason to try again
+
+
+def test_a_missing_codec_says_what_to_install(monkeypatch):
+    from windvote import opendata
+    info = b'{"shape": [4], "chunks": [2], "dtype": "|u1", "compressor": {"id": "some-codec"}}'
+    monkeypatch.setattr(opendata, "fetch", lambda key: info)
+    with pytest.raises(RuntimeError, match="pip install some-codec"):
+        opendata.Zarr("maps.zarr/0/")

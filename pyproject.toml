@@ -9,8 +9,11 @@ description = "Winding numbers of rolled papyri by exact voting: no annotations,
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.9"
-dependencies = ["numpy", "scipy", "numcodecs", "vc-delta3d", "pillow"]  # vc-delta3d: codec of the newest fibre maps
+requires-python = ">=3.10"
+dependencies = [
+    "numpy", "scipy", "numcodecs", "pillow",
+    "vc-delta3d; python_version >= '3.12'",  # codec of the newest fibre maps
+]
 
 [project.optional-dependencies]
 test = ["pytest"]

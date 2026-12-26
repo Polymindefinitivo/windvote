@@ -54,7 +54,11 @@ class Zarr:
         info = json.loads(fetch(path + ".zarray"))
         self.shape, self.chunks = tuple(info["shape"]), tuple(info["chunks"])
         self.dtype = np.dtype(info["dtype"])
-        self.codec = numcodecs.get_codec(info["compressor"]) if info["compressor"] else None
+        try:
+            self.codec = numcodecs.get_codec(info["compressor"]) if info["compressor"] else None
+        except ValueError as error:
+            name = info["compressor"]["id"]
+            raise RuntimeError(f"{path} is packed with {name}: pip install {name} (Python 3.12 or newer)") from error
         self.separator = info.get("dimension_separator", ".")
         self.fill = info.get("fill_value") or 0
 
