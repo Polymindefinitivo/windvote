@@ -63,10 +63,11 @@ class Zarr:
             raise
         return np.frombuffer(self.codec.decode(raw) if self.codec else raw, self.dtype).reshape(self.chunks)
 
-    def remember(self, chunks):
-        """Keeps the last `chunks` chunks in memory, for overlapping reads."""
+    def remember(self, megabytes=512):
+        """Keeps the last chunks read in memory, up to `megabytes`, for overlapping reads."""
         if not hasattr(self._chunk, "cache_info"):
-            self._chunk = functools.lru_cache(chunks)(self._chunk)
+            size = math.prod(self.chunks) * self.dtype.itemsize
+            self._chunk = functools.lru_cache(max(megabytes * 2**20 // size, 1))(self._chunk)
         return self
 
     def read(self, box, workers=48):

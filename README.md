@@ -12,6 +12,8 @@ It writes the three things that the rest of the pipeline needs:
 * a surface volume around it, the input of the public ink models,
 * winding constraints for the official spiral fit (`--winding-inference` store).
 
+And it checks meshes that others made: it lists the places where they jump to another sheet.
+
 ## It ends in letters
 
 PHerc1667, 46 × 27 mm of the unrolled sheet. Nobody drew, corrected or chose anything on the way
@@ -76,6 +78,22 @@ PHerc1667 becomes one mesh of 1.1 m × 89 mm ([picture](docs/unrolled_1667.png))
 PHerc0800, one of the 2027 Grand Prize scrolls, becomes 5.5 m, 77 turns
 ([picture](docs/unrolled_0800.png)); there is no ground truth for that scroll.
 
+**PHercParis4 (Scroll 1), never used to choose anything.** The team's annotators placed points by hand on one sheet
+after another and numbered them. windvote had never seen them. In a slab of 2.5 mm, solved in 9 minutes, it counts
+the same number of windings between two points on neighbouring sheets in 98.7 % of 149 pairs, and between points 11
+to 40 windings apart in 99.4 % of 792 pairs.
+
+## A second opinion on any mesh
+
+A mesh should stay on one sheet. `check` compares it with the winding field and lists the places where one of the two
+changes sheet, as a point collection for VC3D. Here are the first eight places that it lists for a slab of the
+team's newest spiral fit of PHercParis4 (September 2026). The scan is straightened along the mesh, so a mesh that
+stays on its sheet would show a straight sheet.
+
+![Places where the published mesh goes from one sheet to the next](docs/check_paris4.png)
+
+On ten windings of the team's July spiral, whose published ink image shows unbroken columns of text, it lists nothing.
+
 How these numbers were obtained, and where the method fails: [REPORT.md](REPORT.md).
 
 ## How it works
@@ -108,6 +126,7 @@ python -m windvote settle PHerc0332 out/sheet out/fine        # pulls the mesh o
 python -m windvote layers PHerc0332 out/fine out/layers.zarr  # 21 layers around it, input of the ink models
 python -m windvote render PHerc0332 out/fine out/sheet.png    # quick look at the unrolled scan
 python -m windvote rays   out/winding.npz out/rays            # store for the spiral fit
+python -m windvote check  out/winding.npz mesh/ out/check     # where does any tifxyz mesh change sheet?
 python -m pytest tests                                        # synthetic scroll with known truth
 ```
 

@@ -188,6 +188,44 @@ In w040–w046 most points are off by exactly one, as a block. Where the count c
 mesh crosses the dark gap between two sheets, so the slip may be in the mesh and not in the field.
 Without the last touch the share within ¼ is 65.5 %.
 
+### PHercParis4 (Scroll 1)
+
+The scroll of the 2023 Grand Prize, with about 125 windings. It was never used to choose a setting. A slab of
+2.5 mm (slices 1100–1132, 77 µm each) took 9 minutes.
+
+**Against points placed by hand.** The inputs of the team's newest spiral fit (dataset of 19 October 2026) hold
+points that annotators placed on one sheet after another, with their numbers. windvote has never used them.
+Sixteen sets lie in the slab. For every pair of points of a set we compare the two numbers with the field:
+
+| windings between the two points | pairs | same count | at most one off |
+|---|---|---|---|
+| 1 | 149 | 98.7 % | 100 % |
+| 2 | 133 | 96.2 % | 100 % |
+| 3–5 | 322 | 97.5 % | 100 % |
+| 6–10 | 403 | 98.5 % | 100 % |
+| 11–20 | 535 | 99.6 % | 100 % |
+| 21–40 | 257 | 98.8 % | 100 % |
+
+(`python benchmarks/hand_points.py out/winding.npz`.) People place such points where the sheets can be told
+apart, so these numbers say little about the worst places.
+
+**Against the two published spirals.** The team has published two spirals of this scroll, one in July 2026
+(segments w010–w129) and one in September (generation 19), both fitted with many annotations. They do not
+always agree, so neither can be right everywhere. We take the 252,021 points of the slab where a sheet of the one passes
+within 29 µm of a sheet of the other, draw pairs at the same angle, and ask whether two solutions count the
+same windings between the two points:
+
+| | windings between them | July = September | windvote = July | windvote = September |
+|---|---|---|---|---|
+| windings 10–63 | 1 | 88.4 % | 88.5 % | 85.8 % |
+| | 11–20 | 80.6 % | 81.8 % | 77.1 % |
+| windings 64–129 | 1 | 61.8 % | 50.4 % | 47.9 % |
+| | 11–20 | 23.0 % | 17.4 % | 19.8 % |
+
+In the inner half windvote agrees with either of them about as often as they agree with each other. In the
+outer half, where the sheets are pressed together and the last ones are missing on one side, nobody agrees
+with anybody, and windvote less than the others.
+
 ### PHerc0800
 
 One of the 2027 Grand Prize scrolls. No ground truth exists, so there is no score. A slab of
@@ -265,3 +303,26 @@ one pair per degree, split into fifths by the confidence that windvote gives to 
 | two windings apart | 20,456 | 76.4 % | 63.9 % | 70.6 % | 77.5 % | 81.4 % | 88.6 % |
 
 So a store made with `--best 0.2` holds far fewer wrong counts than one made from everything.
+
+## 6. A second opinion on a mesh
+
+A mesh that stays on one sheet gains exactly one winding per turn. So the winding number of the field minus the
+turns made by the mesh is the same whole number all over the mesh, and where it changes, the mesh or the
+field has jumped to another sheet. `python -m windvote check` lists these places for any `tifxyz` mesh, from
+a segment to a whole spiral fit, as a point collection for VC3D. First come those where the scan itself shows
+that the mesh goes through air from one sheet to the next.
+
+On PHercParis4, slices 1100–1132:
+
+* **Ten windings that must be right** (July segment w028–037; its published ink image shows unbroken columns of text):
+  the two counts agree at 99.9 % of the points, and no place is listed.
+* **The spiral of September 2026**, the team's newest: sixty places. We looked at the first 16 in the scan. At 11
+  of them the mesh visibly crosses a gap from one sheet to the next, at one it is the field that is torn, and at
+  four we cannot tell. The first eight:
+
+![The first eight places of the list, the scan straightened along the mesh](docs/check_paris4.png)
+
+The list holds pairs of points with the winding numbers that the field gives them. A pair that a person
+confirms can go back into the fit as it is, as a relative winding constraint. Whether the mesh or the field is wrong
+is for that person to say: the field has its own errors (section 4), and where both make the same mistake
+nothing is listed.

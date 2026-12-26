@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from synthetic import SyntheticScroll
-from windvote import axis, export, pipeline, render, sheet, votes
+from windvote import axis, check, export, pipeline, render, sheet, votes
 from windvote.opendata import CELL
 
 
@@ -165,7 +165,7 @@ class Scan:
     def sheet(z, x):
         return 45 + 3 * np.sin(x / 17) + 2 * np.cos(z / 13)
 
-    def remember(self, chunks):
+    def remember(self):
         return self
 
     def read(self, box):
@@ -201,3 +201,35 @@ def test_mesh_is_cut_where_it_runs_through_the_air():
     on, x = moved[..., 0] >= 0, np.arange(moved.shape[1]) * step + 30
     assert on[:, x < 340].mean() > .95
     assert on[:, x > 550].mean() < .05
+
+
+def test_check_finds_the_place_where_a_mesh_changes_sheet(solved, tmp_path):
+    """Two and a half turns of the true sheet, with a jump to the next sheet outwards at column 300."""
+    import json
+    scroll, result = solved
+    z, angle = np.meshgrid(np.arange(30, 100, 2.) + .5, np.arange(0, 5 * np.pi, .03), indexing="ij")
+    u = 16 + angle / (2 * np.pi) + (np.arange(angle.shape[1]) >= 300)
+    theta = scroll.chi * angle
+    r = (u - .01 * z) * scroll.pitch / (1 + .06 * np.cos(2 * theta + .3) + .02 * np.cos(5 * theta))
+    points = np.stack([z, scroll.centre[0] + r * np.sin(theta), scroll.centre[1] + r * np.cos(theta)], -1) * CELL - .5
+    points[10:14, 100:120] = -1
+    slip, sure = check.compare(result, points)
+    clean = slip != check.NOWHERE
+    assert clean.mean() > .95
+    assert np.mean(np.diff(slip[:, ::20].astype(int), axis=1)[clean[:, ::20][:, 1:] & clean[:, ::20][:, :-1]] != 0) < .05
+    chosen = check.places(slip, sure, count=5, apart=10)
+    assert chosen and all(abs((c1 + c2) / 2 - 300) < 5 and step == 1 for _, c1, _, c2, step, *_ in chosen)
+    check.write(tmp_path, points, slip, chosen)
+    first = json.loads((tmp_path / "places.json").read_text())["collections"]["1"]
+    assert [q["wind_a"] for q in first["points"].values()] == [0, 1]
+
+
+def test_check_sees_a_mesh_cross_the_gap_between_two_sheets():
+    """One mesh stays on its sheet, the other goes over to the next one, 17 voxels away."""
+    scan = Scan()
+    z, x = np.meshgrid(np.arange(40, 80, 10.), np.arange(40, 220, 10.), indexing="ij")
+    for shift, crosses in ((0, False), (17, True)):
+        points = np.stack([z, scan.sheet(z, x) + shift * (x > 125), x], -1).astype(np.float32)
+        good, air = check.look(scan, points, [(2, 4, 2, 13)])
+        assert good.all()
+        assert (air[0] >= 4) == crosses

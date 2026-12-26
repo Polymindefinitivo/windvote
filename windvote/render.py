@@ -62,7 +62,7 @@ def surface_volume(scan, points, step, pixel=1., depths=range(-10, 11), columns=
     points = points[:, skip:int(last * pixel / step) + 5]
     p, normal = _nodes(np.where(points[..., :1] >= 0, (points + .5) / voxel - .5, -1))
     out = np.zeros((len(depths), height, last - first), np.uint8)
-    scan.remember(256)
+    scan.remember()
 
     def work(corner):
         r, c = corner
@@ -173,16 +173,20 @@ def settle(scan, points, step, voxel=2, reach=8, thickness=6, finer=2, stiff=(3.
     return out, step, np.where(on, shift, 0)
 
 
+def otsu(count, value):
+    """Otsu's threshold between two kinds of brightness, here air and papyrus, from their histogram."""
+    below, mean = np.cumsum(count), np.cumsum(count * value)
+    apart = (mean[-1] * below - mean * below[-1]) ** 2 / np.maximum(below * (below[-1] - below), 1)
+    return value[apart.argmax()]
+
+
 def _in_air(bright, on, size, least=.1):
     """Nodes with next to no papyrus within `size` nodes: the scan is dark there."""
     from scipy.ndimage import gaussian_filter
     if not on.any():
         return ~on
-    count, edge = np.histogram(bright[on], 256)                 # Otsu's threshold between air and papyrus
-    middle, below = (edge[1:] + edge[:-1]) / 2, np.cumsum(count)
-    mean = np.cumsum(count * middle)
-    apart = (mean[-1] * below - mean * below[-1]) ** 2 / np.maximum(below * (below[-1] - below), 1)
-    papyrus = on & (bright > middle[apart.argmax()])
+    count, edge = np.histogram(bright[on], 256)
+    papyrus = on & (bright > otsu(count, (edge[1:] + edge[:-1]) / 2))
     share = gaussian_filter(papyrus.astype(np.float32), size) / np.maximum(gaussian_filter(on.astype(np.float32), size), 1e-3)
     return share < least
 
@@ -191,7 +195,7 @@ def _stack(scan, mesh, normal, step, layers, voxel, per):
     """Mean of the scan around each node on some layers: [layer, row, column]."""
     on = mesh[..., 0] >= 0
     out = np.zeros((len(layers), *on.shape), np.float32)
-    scan.remember(256)
+    scan.remember()
     up, along = np.gradient(mesh, axis=0), np.gradient(mesh, axis=1)
     offsets = [(i, j) for i in np.linspace(-.375, .375, per) for j in np.linspace(-.375, .375, per)]
     tile = max(int(256 * voxel / step), 8)
