@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "windvote"
+version = "0.1.0"
+description = "Winding numbers of rolled papyri by exact voting: no annotations, no GPU"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+dependencies = ["numpy", "scipy", "numcodecs", "pillow"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["windvote", "windvote.native"]
+
+[tool.setuptools.package-data]
+"windvote.native" = ["*.cpp"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
