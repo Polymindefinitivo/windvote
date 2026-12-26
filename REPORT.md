@@ -193,9 +193,9 @@ Without the last touch the share within ¼ is 65.5 %.
 The scroll of the 2023 Grand Prize, with about 130 windings. It was never used to choose a setting. We solved two
 stretches: slices 1100–1132 (2.5 mm, 9 minutes) and slices 1690–2040 (27 mm, 93 minutes), of 77 µm each.
 
-**The text.** The 27 mm stretch unrolls into one mesh of 7.33 m, 100 windings, 1,706 cm². We pulled the inner 3.10 m, 62 windings,
-onto the papyrus and read the team's public 3D ink map on it ([picture](docs/ink_paris4_strip.png)): about forty columns of
-text in a row, down to the blank papyrus after the last one. There is no cut in this sheet and nobody chose a path. For 77 cm it runs
+**The text.** The 27 mm stretch unrolls into one mesh of 7.33 m, 100 windings, 1,706 cm². We pulled the whole of it onto the
+papyrus and read the team's public 3D ink map on it ([picture](docs/ink_paris4_strip.png)): about a hundred columns of
+text in a row, from the outermost winding down to the blank papyrus at the core. There is no cut in this sheet and nobody chose a path. For 77 cm it runs
 along the published segments w028–037 and w038–045, and 98.6 % of its points lie within 8 fit voxels (77 µm) of them,
 82.5 % within 4.
 

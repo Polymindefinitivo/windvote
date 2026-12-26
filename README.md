@@ -28,10 +28,10 @@ scroll. The spiral of the team, fitted with many annotations, shows the same tex
 
 ![The same text on the windvote sheet and on the spiral of the team](docs/ink_paris4.png)
 
-It is part of one sheet of 3.1 m × 27 mm without a cut: the inner 62 windings of this stretch of the scroll, about forty columns of
-text in a row, down to the blank papyrus after the last one.
+It is part of one sheet of 7.33 m × 27 mm without a cut: all 100 windings of this stretch of the scroll, about a hundred columns
+of text in a row, from the outside in, down to the blank papyrus at the core.
 
-![3.1 metres of Scroll 1 in one piece, about forty columns of text](docs/ink_paris4_strip.png)
+![7.33 metres of Scroll 1 in one piece, about a hundred columns of text](docs/ink_paris4_strip.png)
 
 For 77 cm, in the middle of it, we compared the sheet with the published segments w028–w045: 98.6 % of its points lie within 77 µm
 of them.
