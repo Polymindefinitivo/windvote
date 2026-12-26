@@ -17,7 +17,7 @@ And it checks meshes that others made: it lists the places where they jump to an
 | | |
 |---|---|
 | Official slice-line benchmark, PHerc0332 | 65.3 / 88.9 % within ¼ / ½ winding. Best published fit, made with annotations: 60.0 / 88.0 % |
-| Points placed by hand, PHercParis4 | same count between neighbouring sheets in 98.4 % of 672 pairs |
+| Points placed by hand, PHercParis4 | wrong count in 2.6 % of 5,960 pairs. The team's newest spiral, made with annotations: 5.8 % |
 | Cost | 77 minutes on two CPU cores for all of PHerc0332. No GPU, no annotations |
 
 ## It ends in letters
@@ -28,11 +28,16 @@ scroll. The spiral of the team, fitted with many annotations, shows the same tex
 
 ![The same text on the windvote sheet and on the spiral of the team](docs/ink_paris4.png)
 
-It is part of a strip of 86 cm × 27 mm without a cut, about twelve columns of text: [all of it](docs/ink_paris4_all.png).
-For 77 cm it runs along the published segments w028–w045, and there 98.6 % of its points lie within 77 µm of them.
+It is part of one sheet of 2.3 m × 27 mm without a cut: the inner 53 windings of this stretch of the scroll, about thirty columns of
+text in a row, down to the blank papyrus after the last one.
 
-The ink is not ours. Above it is the team's public 3D ink map, read on the windvote sheet
-(`render --ink`). Below it is the ink image published with the team's spiral of July 2026.
+![2.3 metres of Scroll 1 in one piece, about thirty columns of text](docs/ink_paris4_strip.png)
+
+For 77 cm, in the middle of it, we compared the sheet with the published segments w028–w045: 98.6 % of its points lie within 77 µm
+of them.
+
+The ink is not ours. On our sheet it is the team's public 3D ink map, read with `render --ink`. The lower half of the first
+picture is the ink image published with the team's spiral of July 2026.
 
 **PHerc1667**, 46 × 27 mm. Here, too, the published segment shows the same letters at the same points.
 
@@ -96,16 +101,18 @@ PHerc0800, one of the 2027 Grand Prize scrolls, becomes 5.5 m, 77 turns
 
 **PHercParis4 (Scroll 1), never used to choose anything.** The team's annotators placed points by hand on one sheet
 after another and numbered them. windvote had never seen them. In two stretches of 2.5 and 27 mm (9 and 93 minutes)
-we compared the windings that it counts between two points with theirs:
+we compared how many windings lie between two points: as the annotators count them, in windvote, and in the team's newest spiral fit
+(September 2026, made with annotations).
 
-| windings between the two points | pairs | same count | at most one off |
+| windings between the two points | pairs | windvote, same count | team's spiral, same count |
 |---|---|---|---|
-| 1 | 672 | 98.4 % | 100 % |
-| 2–10 | 3,334 | 96.8 % | 99.7 % |
-| 11–40 | 2,974 | 98.4 % | 100 % |
+| 1 | 570 | 98.2 % | 96.0 % |
+| 2–10 | 2,804 | 96.6 % | 91.2 % |
+| 11–40 | 2,465 | 98.1 % | 97.1 % |
+| only the outer half (outside of winding 64), 1–10 | 564 | 83.7 % | 60.8 % |
 
-Nearly all the errors lie outside of winding 64, where the sheets are pressed together. Inside of it the count is the
-same in 99.7 % of 5,921 pairs.
+The points are a month newer than that spiral, so some of them may have been placed where it went wrong. Inside of winding 64 both are
+nearly perfect. Outside of it, where the sheets are pressed together, neither is, but the spiral misses more than twice as often.
 
 ## A second opinion on any mesh
 
@@ -172,7 +179,7 @@ maps; `--axis` and `--sense` override them. Every point gets a confidence, and
 * **The count from the centre drifts where the sheet is torn.** On PHerc0332 about four of 61
   windings are lost in the outer part, on PHerc1667 up to three of 30 (REPORT.md, section 4).
 * **The outer half of PHercParis4 is not solved.** Outside of winding 64 the count between points six to ten windings
-  apart is right in 75 % of the pairs only. The two spirals of the team do not agree with each other there either.
+  apart is right in 75 % of the pairs only (37 % in the team's spiral).
 * **Holes and loose flakes.** The mesh is one sheet. Pieces that broke off are not on it, and
   `settle` leaves it empty where it finds no papyrus.
 * **What was tuned on what.** The method was chosen on PHerc0332 (33 of the 51 lines) and on

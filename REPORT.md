@@ -193,9 +193,9 @@ Without the last touch the share within ¼ is 65.5 %.
 The scroll of the 2023 Grand Prize, with about 130 windings. It was never used to choose a setting. We solved two
 stretches: slices 1100–1132 (2.5 mm, 9 minutes) and slices 1690–2040 (27 mm, 93 minutes), of 77 µm each.
 
-**The text.** The 27 mm stretch unrolls into one mesh of 7.33 m, 100 windings, 1,706 cm². We pulled 86 cm of it onto the papyrus, windings
-45 to 28, and read the team's public 3D ink map on it: about twelve columns of text
-([picture](docs/ink_paris4_all.png)). There is no cut in it and nobody chose a path. For 77 cm the strip runs
+**The text.** The 27 mm stretch unrolls into one mesh of 7.33 m, 100 windings, 1,706 cm². We pulled the inner 2.33 m, 53 windings,
+onto the papyrus and read the team's public 3D ink map on it ([picture](docs/ink_paris4_strip.png)): about thirty columns of
+text in a row, down to the blank papyrus after the last one. There is no cut in this sheet and nobody chose a path. For 77 cm it runs
 along the published segments w028–037 and w038–045, and 98.6 % of its points lie within 8 fit voxels (77 µm) of them,
 82.5 % within 4.
 
@@ -213,8 +213,24 @@ Eighty-two sets lie in the two stretches. For every pair of points of a set we c
 | 21–40 | 1,333 | 99.1 % | 100 % | 99.5 % (1,227) | |
 | more than 40 | 122 | 100 % | 100 % | 100 % (74) | |
 
-(`python benchmarks/hand_points.py out/winding.npz`.) People place such points where the sheets can be told
-apart, so these numbers say little about the worst places.
+People place such points where the sheets can be told apart, so these numbers say little about the worst places.
+
+**The same points and the team's newest spiral.** We asked the spiral of September 2026 (generation 19) the same question. The number
+of a point is the turn of the mesh next to it plus the share of the way to the turn on its other side. These are the 5,960
+pairs that both can count, 75 sets:
+
+| | windings between the two points | pairs | windvote, same count | spiral, same count | windvote, mean error | spiral, mean error |
+|---|---|---|---|---|---|---|
+| all | any | 5,960 | 97.4 % | 94.2 % | 0.00 | −0.03 |
+| both points inside of winding 64 | any | 4,920 | 99.7 % | 98.5 % | 0.00 | 0.00 |
+| both outside | 1 | 165 | 93.9 % | 88.5 % | +0.01 | −0.10 |
+| | 2 | 118 | 87.3 % | 66.9 % | 0.00 | −0.25 |
+| | 3–5 | 188 | 76.6 % | 44.7 % | 0.00 | −0.48 |
+| | 6–10 | 93 | 75.3 % | 36.6 % | −0.10 | −0.78 |
+
+(`python benchmarks/hand_points.py out/winding.npz mesh/`.) The spiral was fitted with many annotations, windvote with none.
+But the points are a month newer than that spiral, so some of them may have been placed just where it went wrong.
+Outside of winding 64 its errors go one way: it counts fewer windings than the annotators do. The errors of windvote cancel out.
 
 **Against the two published spirals.** The team has published two spirals of this scroll, one in July 2026
 (segments w010–w129) and one in September (generation 19), both fitted with many annotations. They do not
@@ -236,7 +252,8 @@ count the same windings between the two points:
 In the inner half windvote agrees with either of them about as often as they agree with each other. In the
 outer half, where the sheets are pressed together and the last ones are missing on one side, nobody agrees
 with anybody, and windvote less than the others. From winding 84 outwards in slices 1690–2040 it counts more windings
-than both spirals: two more at winding 88, six more at winding 105. We do not know yet who is right.
+than both spirals: two more at winding 88, six more at winding 105. The points placed by hand speak for windvote here: the
+spiral of September counts too few windings between them (table above).
 
 ### PHerc0800
 

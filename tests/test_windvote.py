@@ -247,3 +247,29 @@ def test_check_sees_a_mesh_cross_the_gap_between_two_sheets():
         good, air = check.look(scan, points, [(2, 4, 2, 13)])
         assert good.all()
         assert (air[0] >= 4) == crosses
+
+
+def test_a_download_that_breaks_off_is_repeated(monkeypatch):
+    import http.client
+    import urllib.error
+    from windvote import opendata
+    answers = [http.client.IncompleteRead(b"half", 4), urllib.error.HTTPError("", 503, "busy", None, None), b"whole"]
+    asked = []
+
+    class Page:
+        def __init__(self, address, timeout):
+            asked.append(address)
+
+        def read(self):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    monkeypatch.setattr(opendata.urllib.request, "urlopen", Page)
+    monkeypatch.setattr(opendata.time, "sleep", lambda seconds: None)
+    assert opendata.fetch("some/key") == b"whole" and len(asked) == 3
+    answers.append(urllib.error.HTTPError("", 404, "nothing there", None, None))
+    with pytest.raises(urllib.error.HTTPError):
+        opendata.fetch("other/key")
+    assert len(asked) == 4                                                   # a missing chunk is no reason to try again

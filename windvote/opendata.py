@@ -6,10 +6,12 @@ field lives on *cells* of 8 fit voxels (about 77 um).
 """
 import concurrent.futures
 import functools
+import http.client
 import itertools
 import json
 import math
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -21,22 +23,25 @@ BUCKET = "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com"
 CELL = 8  # fit voxels per cell
 
 
-def fetch(key, tries=4):
+def _get(address, tries=5):
+    """Body of a page.  Downloads that break off are repeated, with growing pauses."""
     for attempt in range(tries):
         try:
-            return urllib.request.urlopen(f"{BUCKET}/{urllib.parse.quote(key)}", timeout=60).read()
-        except urllib.error.HTTPError as error:
-            if error.code in (403, 404) or attempt == tries - 1:
+            return urllib.request.urlopen(f"{BUCKET}/{address}", timeout=60).read()
+        except (OSError, http.client.HTTPException) as error:
+            if getattr(error, "code", None) in (403, 404) or attempt == tries - 1:
                 raise
-        except OSError:
-            if attempt == tries - 1:
-                raise
+            time.sleep(2 ** attempt)
+
+
+def fetch(key):
+    return _get(urllib.parse.quote(key))
 
 
 def listing(prefix):
     """(folders, files) directly under a prefix."""
     query = urllib.parse.urlencode({"list-type": 2, "prefix": prefix, "delimiter": "/", "max-keys": 1000})
-    text = urllib.request.urlopen(f"{BUCKET}/?{query}", timeout=60).read().decode()
+    text = _get("?" + query).decode()
     folders = re.findall(r"<CommonPrefixes><Prefix>([^<]*)", text)
     return folders, re.findall(r"<Key>([^<]*)</Key>", text)
 
