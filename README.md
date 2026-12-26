@@ -14,11 +14,27 @@ It writes the three things that the rest of the pipeline needs:
 
 And it checks meshes that others made: it lists the places where they jump to another sheet.
 
+| | |
+|---|---|
+| Official slice-line benchmark, PHerc0332 | 65.3 / 88.9 % within ¼ / ½ winding. Best published fit, made with annotations: 60.0 / 88.0 % |
+| Points placed by hand, PHercParis4 | same count between neighbouring sheets in 98.4 % of 672 pairs |
+| Cost | 77 minutes on two CPU cores for all of PHerc0332. No GPU, no annotations |
+
 ## It ends in letters
 
-PHerc1667, 46 × 27 mm of the unrolled sheet. Nobody drew, corrected or chose anything on the way
-from the public maps to this sheet. The published segment shows the same letters at the same
-points of the scroll.
+**PHercParis4 (Scroll 1, the scroll of the 2023 Grand Prize)**, 12 cm of the unrolled sheet. Nobody drew,
+corrected or chose anything on the way from the public maps to this sheet, and nothing in windvote was ever tuned on this
+scroll. The spiral of the team, fitted with many annotations, shows the same text at the same points.
+
+![The same text on the windvote sheet and on the spiral of the team](docs/ink_paris4.png)
+
+It is part of a strip of 86 cm × 27 mm without a cut, about twelve columns of text: [all of it](docs/ink_paris4_all.png).
+For 77 cm it runs along the published segments w028–w045, and there 98.6 % of its points lie within 77 µm of them.
+
+The ink is not ours. Above it is the team's public 3D ink map, read on the windvote sheet
+(`render --ink`). Below it is the ink image published with the team's spiral of July 2026.
+
+**PHerc1667**, 46 × 27 mm. Here, too, the published segment shows the same letters at the same points.
 
 ![The same letters on the windvote sheet and on the published segment](docs/ink_1667.png)
 
@@ -79,9 +95,17 @@ PHerc0800, one of the 2027 Grand Prize scrolls, becomes 5.5 m, 77 turns
 ([picture](docs/unrolled_0800.png)); there is no ground truth for that scroll.
 
 **PHercParis4 (Scroll 1), never used to choose anything.** The team's annotators placed points by hand on one sheet
-after another and numbered them. windvote had never seen them. In a slab of 2.5 mm, solved in 9 minutes, it counts
-the same number of windings between two points on neighbouring sheets in 98.7 % of 149 pairs, and between points 11
-to 40 windings apart in 99.4 % of 792 pairs.
+after another and numbered them. windvote had never seen them. In two stretches of 2.5 and 27 mm (9 and 93 minutes)
+we compared the windings that it counts between two points with theirs:
+
+| windings between the two points | pairs | same count | at most one off |
+|---|---|---|---|
+| 1 | 672 | 98.4 % | 100 % |
+| 2–10 | 3,334 | 96.8 % | 99.7 % |
+| 11–40 | 2,974 | 98.4 % | 100 % |
+
+Nearly all the errors lie outside of winding 64, where the sheets are pressed together. Inside of it the count is the
+same in 99.7 % of 5,921 pairs.
 
 ## A second opinion on any mesh
 
@@ -92,7 +116,10 @@ stays on its sheet would show a straight sheet.
 
 ![Places where the published mesh goes from one sheet to the next](docs/check_paris4.png)
 
-On ten windings of the team's July spiral, whose published ink image shows unbroken columns of text, it lists nothing.
+In a stretch of 27 mm it finds 6 jumps in windings 28 to 45 of that spiral, and 102 in windings 46 to 84. We looked at
+the 16 surest places in the scan: at 11 the mesh visibly goes through a gap to the next sheet, at 5 we cannot tell.
+The [surest hundred](examples/paris4_generation19_places.json) are in the format and the coordinates of the team's own
+`relative_windings.json`, so an annotator can go through them one by one.
 
 How these numbers were obtained, and where the method fails: [REPORT.md](REPORT.md).
 
@@ -125,6 +152,7 @@ python -m windvote unroll out/winding.npz out/sheet           # tifxyz mesh, ope
 python -m windvote settle PHerc0332 out/sheet out/fine        # pulls the mesh onto the papyrus itself
 python -m windvote layers PHerc0332 out/fine out/layers.zarr  # 21 layers around it, input of the ink models
 python -m windvote render PHerc0332 out/fine out/sheet.png    # quick look at the unrolled scan
+python -m windvote render PHercParis4 out/fine out/ink.png --voxel 2 --ink  # the public 3D ink map on the sheet, if there is one
 python -m windvote rays   out/winding.npz out/rays            # store for the spiral fit
 python -m windvote check  out/winding.npz mesh/ out/check     # where does any tifxyz mesh change sheet?
 python -m pytest tests                                        # synthetic scroll with known truth
@@ -143,6 +171,8 @@ maps; `--axis` and `--sense` override them. Every point gets a confidence, and
   (upper fifth), and exactly two between every second turn in 76 %.
 * **The count from the centre drifts where the sheet is torn.** On PHerc0332 about four of 61
   windings are lost in the outer part, on PHerc1667 up to three of 30 (REPORT.md, section 4).
+* **The outer half of PHercParis4 is not solved.** Outside of winding 64 the count between points six to ten windings
+  apart is right in 75 % of the pairs only. The two spirals of the team do not agree with each other there either.
 * **Holes and loose flakes.** The mesh is one sheet. Pieces that broke off are not on it, and
   `settle` leaves it empty where it finds no papyrus.
 * **What was tuned on what.** The method was chosen on PHerc0332 (33 of the 51 lines) and on

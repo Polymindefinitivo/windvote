@@ -99,22 +99,22 @@ extern "C" {
 // Extends the field into the gaps between sheets, up to `reach` cells away from papyrus, so
 // that a sheet can be followed across a crack.  A coarse-to-fine average gives the start,
 // red-black relaxation smooths it.  `inside` becomes 1 wherever u is usable.
-void wv_inpaint(idx nz, idx ny, idx nx, float* u, const float* mask, int reach, int sweeps, float* inside) {
+void wv_inpaint(idx nz, idx ny, idx nx, float* u, const uint8_t* mask, int reach, int sweeps, float* inside) {
     struct Level {
         idx nz, ny, nx;
-        std::vector<float> value, weight;
+        float *value, *weight;
+        std::vector<float> store;
     };
-    std::vector<Level> pyramid(1);
-    Level& base = pyramid[0];
-    base.nz = nz, base.ny = ny, base.nx = nx;
-    base.value.assign(u, u + nz * ny * nx);
-    base.weight.assign(mask, mask + nz * ny * nx);
-    for (float& w : base.weight) w = w > 0;
+    std::vector<Level> pyramid;
+    pyramid.push_back({nz, ny, nx, u, inside, {}});  // the finest level works in the arrays of the caller
+#pragma omp parallel for
+    for (idx i = 0; i < nz * ny * nx; i++) inside[i] = mask[i] > 0;
     while (std::max({pyramid.back().ny, pyramid.back().nx}) > 4 && pyramid.size() < 7) {
         const Level& fine = pyramid.back();
         Level c;
         c.nz = (fine.nz + 1) / 2, c.ny = (fine.ny + 1) / 2, c.nx = (fine.nx + 1) / 2;
-        c.value.assign(c.nz * c.ny * c.nx, 0), c.weight.assign(c.nz * c.ny * c.nx, 0);
+        c.store.assign(2 * c.nz * c.ny * c.nx, 0);
+        c.value = c.store.data(), c.weight = c.value + c.nz * c.ny * c.nx;
 #pragma omp parallel for
         for (idx z = 0; z < c.nz; z++)
             for (idx y = 0; y < c.ny; y++)
@@ -132,34 +132,6 @@ void wv_inpaint(idx nz, idx ny, idx nx, float* u, const float* mask, int reach, 
                     c.weight[i] = w > 0;
                 }
         pyramid.push_back(std::move(c));
-    }
-    for (int l = (int)pyramid.size() - 2; l >= 0; l--) {
-        Level& fine = pyramid[l];
-        const Level& c = pyramid[l + 1];
-#pragma omp parallel for
-        for (idx z = 0; z < fine.nz; z++)
-            for (idx y = 0; y < fine.ny; y++)
-                for (idx x = 0; x < fine.nx; x++) {
-                    const idx i = (z * fine.ny + y) * fine.nx + x;
-                    if (fine.weight[i] > 0) continue;
-                    const float fz = std::min(std::max(z * .5f - .25f, 0.f), c.nz - 1.f);
-                    const float fy = std::min(std::max(y * .5f - .25f, 0.f), c.ny - 1.f);
-                    const float fx = std::min(std::max(x * .5f - .25f, 0.f), c.nx - 1.f);
-                    const idx z0 = fz, y0 = fy, x0 = fx;
-                    float s = 0, w = 0;
-                    for (int k = 0; k < 8; k++) {
-                        const idx a = std::min(z0 + (k >> 2), c.nz - 1), b = std::min(y0 + ((k >> 1) & 1), c.ny - 1);
-                        const idx d = std::min(x0 + (k & 1), c.nx - 1), j = (a * c.ny + b) * c.nx + d;
-                        const float q = c.weight[j] * ((k >> 2) ? fz - z0 : 1 - fz + z0) *
-                                        (((k >> 1) & 1) ? fy - y0 : 1 - fy + y0) * ((k & 1) ? fx - x0 : 1 - fx + x0);
-                        s += q * c.value[j];
-                        w += q;
-                    }
-                    if (w > 1e-6f) {
-                        fine.value[i] = s / w;
-                        fine.weight[i] = 1;
-                    }
-                }
     }
     // distance to papyrus, in steps along the axes, up to `reach`
     const idx n = nz * ny * nx, off[6] = {nx * ny, -nx * ny, nx, -nx, 1, -1};
@@ -183,11 +155,36 @@ void wv_inpaint(idx nz, idx ny, idx nx, float* u, const float* mask, int reach, 
                         }
                 }
     }
+    for (int l = (int)pyramid.size() - 2; l >= 0; l--) {
+        Level& fine = pyramid[l];
+        const Level& c = pyramid[l + 1];
 #pragma omp parallel for
-    for (idx i = 0; i < n; i++) {
-        inside[i] = near[i] > 0;
-        if (near[i] > 1) u[i] = pyramid[0].value[i];
+        for (idx z = 0; z < fine.nz; z++)
+            for (idx y = 0; y < fine.ny; y++)
+                for (idx x = 0; x < fine.nx; x++) {
+                    const idx i = (z * fine.ny + y) * fine.nx + x;
+                    if (l ? fine.weight[i] > 0 : near[i] < 2) continue;
+                    const float fz = std::min(std::max(z * .5f - .25f, 0.f), c.nz - 1.f);
+                    const float fy = std::min(std::max(y * .5f - .25f, 0.f), c.ny - 1.f);
+                    const float fx = std::min(std::max(x * .5f - .25f, 0.f), c.nx - 1.f);
+                    const idx z0 = fz, y0 = fy, x0 = fx;
+                    float s = 0, w = 0;
+                    for (int k = 0; k < 8; k++) {
+                        const idx a = std::min(z0 + (k >> 2), c.nz - 1), b = std::min(y0 + ((k >> 1) & 1), c.ny - 1);
+                        const idx d = std::min(x0 + (k & 1), c.nx - 1), j = (a * c.ny + b) * c.nx + d;
+                        const float q = c.weight[j] * ((k >> 2) ? fz - z0 : 1 - fz + z0) *
+                                        (((k >> 1) & 1) ? fy - y0 : 1 - fy + y0) * ((k & 1) ? fx - x0 : 1 - fx + x0);
+                        s += q * c.value[j];
+                        w += q;
+                    }
+                    if (w > 1e-6f) {
+                        fine.value[i] = s / w;
+                        fine.weight[i] = 1;
+                    }
+                }
     }
+#pragma omp parallel for
+    for (idx i = 0; i < n; i++) inside[i] = near[i] > 0;
     for (int sweep = 0; sweep < 2 * sweeps; sweep++)
 #pragma omp parallel for
         for (idx z = 0; z < nz; z++)

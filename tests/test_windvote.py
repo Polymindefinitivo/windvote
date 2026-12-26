@@ -203,15 +203,19 @@ def test_mesh_is_cut_where_it_runs_through_the_air():
     assert on[:, x > 550].mean() < .05
 
 
-def test_check_finds_the_place_where_a_mesh_changes_sheet(solved, tmp_path):
-    """Two and a half turns of the true sheet, with a jump to the next sheet outwards at column 300."""
-    import json
-    scroll, result = solved
-    z, angle = np.meshgrid(np.arange(30, 100, 2.) + .5, np.arange(0, 5 * np.pi, .03), indexing="ij")
-    u = 16 + angle / (2 * np.pi) + (np.arange(angle.shape[1]) >= 300)
+def _jumping_mesh(scroll, dz, turn):
+    """Two and a half turns of the true sheet, with a jump to the next sheet outwards after 9 rad."""
+    z, angle = np.meshgrid(np.arange(30, 100, dz) + .5, np.arange(0, 5 * np.pi, turn), indexing="ij")
+    u = 16 + angle / (2 * np.pi) + (angle >= 9 - 1e-6)
     theta = scroll.chi * angle
     r = (u - .01 * z) * scroll.pitch / (1 + .06 * np.cos(2 * theta + .3) + .02 * np.cos(5 * theta))
-    points = np.stack([z, scroll.centre[0] + r * np.sin(theta), scroll.centre[1] + r * np.cos(theta)], -1) * CELL - .5
+    return np.stack([z, scroll.centre[0] + r * np.sin(theta), scroll.centre[1] + r * np.cos(theta)], -1) * CELL - .5
+
+
+def test_check_finds_the_place_where_a_mesh_changes_sheet(solved, tmp_path):
+    import json
+    scroll, result = solved
+    points = _jumping_mesh(scroll, 2., .03)
     points[10:14, 100:120] = -1
     slip, sure = check.compare(result, points)
     clean = slip != check.NOWHERE
@@ -222,6 +226,16 @@ def test_check_finds_the_place_where_a_mesh_changes_sheet(solved, tmp_path):
     check.write(tmp_path, points, slip, chosen)
     first = json.loads((tmp_path / "places.json").read_text())["collections"]["1"]
     assert [q["wind_a"] for q in first["points"].values()] == [0, 1]
+
+
+def test_check_does_not_depend_on_how_finely_a_mesh_is_sampled(solved):
+    scroll, result = solved
+    fine = _jumping_mesh(scroll, .4, .003)
+    rows, columns = check.coarser(fine)
+    assert rows == 3 and columns > 3                                          # 3.2 fit voxels between two rows
+    slip, chosen = check.inspect(result, fine, count=5)
+    assert slip.shape == fine.shape[:2]
+    assert chosen and all(abs((c1 + c2) / 2 - 3000) < 5 * columns and step == 1 for _, c1, _, c2, step, *_ in chosen)
 
 
 def test_check_sees_a_mesh_cross_the_gap_between_two_sheets():

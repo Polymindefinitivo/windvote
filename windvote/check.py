@@ -5,6 +5,7 @@ number of the field, minus the turns that the mesh itself has made, is the same 
 the mesh.  Where that number changes, either the mesh or the field has jumped to another sheet.  The
 comparison does not say which of the two; it says where to look.
 """
+import functools
 import json
 import time
 from pathlib import Path
@@ -18,16 +19,21 @@ from .render import _nodes, otsu
 NOWHERE = -32768
 
 
-def turns(points, axis):
+def turns(points, axis, block=2000):
     """Turns around the axis at every mesh point, counted along the columns; nan where it is empty."""
     on = points[..., 0] >= 0
-    z, y, x = np.moveaxis(points.astype(np.float64), -1, 0)
-    angle = np.arctan2(y - np.interp(z, axis[:, 0], axis[:, 1]), x - np.interp(z, axis[:, 0], axis[:, 2]))
+    angle = np.full(on.shape, np.nan, np.float32)
+    mean = np.zeros(on.shape[1], np.complex128)
+    for c in range(0, on.shape[1], block):
+        z, y, x = np.moveaxis(points[:, c:c + block], -1, 0)
+        a = np.arctan2(y - np.interp(z, axis[:, 0], axis[:, 1]), x - np.interp(z, axis[:, 0], axis[:, 2]))
+        here = on[:, c:c + block]
+        angle[:, c:c + block][here] = a[here]
+        mean[c:c + block] = np.sum(np.exp(1j * a) * here, 0)
     used = np.flatnonzero(on.any(0))
-    sine, cosine = (np.sum(f(angle[:, used]) * on[:, used], 0) for f in (np.sin, np.cos))
-    column = np.interp(np.arange(points.shape[1]), used, np.unwrap(np.arctan2(sine, cosine)))
+    column = np.interp(np.arange(on.shape[1]), used, np.unwrap(np.angle(mean[used]))).astype(np.float32)
     angle += 2 * np.pi * np.round((column - angle) / (2 * np.pi))
-    return np.where(on, angle / (2 * np.pi), np.nan)
+    return angle / (2 * np.pi)
 
 
 def compare(result, points, block=2000):
@@ -38,7 +44,7 @@ def compare(result, points, block=2000):
           between two sheets, more than a quarter of a winding from both
     sure  confidence of the field, 0..1
     """
-    mask = (result["mask"] > 0).astype(np.float32)
+    mask = (result["mask"] > 0).view(np.uint8)
     confidence = result["confidence"] if "confidence" in result else np.full(mask.shape, 255, np.uint8)
     away = np.full(points.shape[:2], np.nan, np.float32)
     sure = np.zeros(points.shape[:2], np.float32)
@@ -47,7 +53,7 @@ def compare(result, points, block=2000):
         part = points[:, c:c + block]
         on = part[..., 0] >= 0
         at = ((part[on] + .5) / CELL - .5 - result["origin"]).T
-        inside = map_coordinates(mask, at, order=1, mode="constant") > .9
+        inside = map_coordinates(mask, at, order=1, mode="constant", output=np.float32) > .9
         here = on.copy()
         here[on] = inside
         at = at[:, inside]
@@ -64,6 +70,29 @@ def compare(result, points, block=2000):
     values, counts = np.unique(slip[seen], return_counts=True)
     slip[seen] -= values[counts.argmax()]
     return slip, sure
+
+
+def coarser(points, step=10):
+    """How many rows and columns to go on at a time so that the nodes are about `step` fit voxels apart."""
+    take = []
+    for axis in (0, 1):
+        few = max(1, points.shape[1 - axis] // 300)
+        part = points[:, ::few] if axis == 0 else points[::few]
+        ends = np.minimum(np.take(part[..., 0], range(1, part.shape[axis]), axis), np.take(part[..., 0], range(part.shape[axis] - 1), axis))
+        length = np.linalg.norm(np.diff(part, axis=axis), axis=-1)[ends >= 0]
+        take.append(max(1, round(step / max(float(np.median(length)), 1e-3))) if len(length) else 1)
+    return take
+
+
+def inspect(result, points, count=100, scan=None):
+    """(slip, places) of a mesh in fit voxels.  Finely sampled meshes are read at every n-th node."""
+    a, b = coarser(points)
+    thin = points[::a, ::b]
+    slip, sure = compare(result, thin)
+    chosen = places(slip, sure, count, view=None if scan is None else functools.partial(look, scan, thin))
+    slip = np.repeat(np.repeat(slip, a, 0), b, 1)[:points.shape[0], :points.shape[1]]
+    slip[points[..., 0] < 0] = NOWHERE
+    return slip, [(r1 * a, c1 * b, r2 * a, c2 * b, *rest) for r1, c1, r2, c2, *rest in chosen]
 
 
 def regions(slip, least=60, bridge=4):

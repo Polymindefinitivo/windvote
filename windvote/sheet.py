@@ -17,7 +17,7 @@ def load(path):
 
 
 def _setup(result):
-    u, mask = _c(result["u"]), _c(result["mask"])
+    u, mask = _c(result["u"]), _c(result["mask"], np.uint8)
     z0, y0, x0 = (int(q) for q in result["origin"])
     box = (y0, y0 + u.shape[1], x0, x0 + u.shape[2])
     cy, cx = axis_in_cells(result["axis"], z0, z0 + u.shape[0], box)
@@ -113,21 +113,25 @@ def _torn(grid, step, limit=1.5):
     return on & (share > .5)
 
 
-def unroll(result, step=20, offset=0., slice_index=None, r_min=5., rounds=2, bridge=15, log=print):
+def unroll(result, step=20, offset=0., slice_index=None, r_min=5., rounds=2, bridge=15, log=print, consume=False):
     """The papyrus as a flat, evenly spaced mesh: the level set W = integer + offset.
 
     step    mesh spacing in fit voxels
     rounds  how often the mesh is laid flat, resampled and pulled back onto the sheet
     bridge  gaps up to twice this wide (in cells) are crossed; the mesh is empty there, but it
             goes on behind them at the right distance
+    consume takes the field out of `result` in place of copying it, which saves memory
     Returns points[row, column] = (z, y, x) in cells of the result, -1 where there is no
     papyrus.  Columns follow the sheet from the outside to the centre and rows run down the
     page, so that text written on the inner face, starting on the outside, reads the right way
     round (checked on the published segments of PHerc. Paris 4 and PHerc. 139, one of each sense).
     """
     u, mask, cy, cx, chi = _setup(result)
-    n, h = u.shape[0], step / CELL
-    u, inside = u.copy(), np.zeros_like(mask)
+    if consume:
+        del result["u"]
+    else:
+        u = u.copy()
+    n, h, inside = u.shape[0], step / CELL, np.zeros_like(u)
     native.inpaint(*u.shape, u, mask, bridge, 40, inside)
     field, calm = ((*u.shape, v, inside, cy, cx, chi) for v in (u, _calm(u, inside)))
     bases = [n * k / 10 for k in range(1, 10)] if slice_index is None else [float(slice_index)]
@@ -144,8 +148,10 @@ def unroll(result, step=20, offset=0., slice_index=None, r_min=5., rounds=2, bri
     for k in range(rounds):
         grid, angles = _flatten(grid, angles, step)
         native.sheet_snap(*(calm if k < rounds - 1 else field), *grid.shape[:2], level, 40, grid, angles)
+        if k == rounds - 2:
+            del calm                                            # not needed any more, and memory is
     on = grid[..., 0] >= 0
-    on[on] = map_coordinates(mask, grid[on].T, order=1, mode="nearest") >= .5
+    on[on] = map_coordinates(mask, grid[on].T, order=1, mode="nearest", output=np.float32) >= .5
     grid[~on] = -1
     grid[_torn(grid, step)] = -1
     grid = _trim(grid)

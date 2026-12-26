@@ -1,6 +1,5 @@
 """Command line:  python -m windvote solve PHerc0332 out/ --sense -1"""
 import argparse
-import functools
 import json
 
 import numpy as np
@@ -48,11 +47,12 @@ def main():
     check.add_argument("--voxel", type=float, default=1., help="mesh units per fit voxel, e.g. 4 for a mesh on a 2.4 um scan")
     check.add_argument("--count", type=int, default=100, help="how many places to list, the surest first")
     check.add_argument("--air", action="store_true", help="do not look at the scan: keep places where the mesh runs through the air")
-    look = commands.add_parser("render", help="picture of the scan on an unrolled sheet")
+    look = commands.add_parser("render", help="picture of the scan, or of the ink, on an unrolled sheet")
     look.add_argument("scroll", help="name in the open data")
     look.add_argument("folder", help="tifxyz folder")
     look.add_argument("image", help="png to write")
     look.add_argument("--voxel", type=int, default=4, help="pixel size in fit voxels: 1, 2, 4 or 8")
+    look.add_argument("--ink", action="store_true", help="read the public 3D ink map of the scroll instead of the scan")
     args = parser.parse_args()
 
     if args.command == "solve":
@@ -73,19 +73,19 @@ def main():
         return
     if args.command == "render":
         points, step = render.read_tifxyz(args.folder)
-        render.save_png(args.image, *render.render(opendata.Scroll(args.scroll), points, step, args.voxel))
+        render.save_png(args.image, *render.render(opendata.Scroll(args.scroll), points, step, args.voxel, ink=args.ink))
         return
     result = sheet.load(args.result)
     if args.command == "check":
         points, _ = render.read_tifxyz(args.mesh)
         fit = np.where(points[..., :1] >= 0, points / args.voxel, -1).astype(np.float32)
-        slip, sure = checking.compare(result, fit)
-        view = None if args.air else functools.partial(checking.look, opendata.Scroll(str(result["scroll"])).ct(1), fit)
-        chosen = checking.places(slip, sure, args.count, view=view)
+        scan = None if args.air else opendata.Scroll(str(result["scroll"])).ct(1)
+        slip, chosen = checking.inspect(result, fit, args.count, scan)
         checking.write(args.folder, points, slip, chosen)
         print(f"{checking.summary(slip)}; {len(chosen)} places in {args.folder}/places.json")
     elif args.command == "unroll":
-        grid = sheet.unroll(result, args.step, args.offset)
+        result.pop("confidence", None)                          # not needed here, and memory is
+        grid = sheet.unroll(result, args.step, args.offset, consume=True)
         meta = sheet.write_tifxyz(args.folder, sheet.to_fit_voxels(grid, result), args.step, float(result["fit_um"]))
         print(f"{args.folder}: {grid.shape[0]} x {grid.shape[1]} points, {meta['area_cm2']:.0f} cm2, "
               f"length ratio (p5, p50, p95) {sheet.distortion(grid, args.step)}")

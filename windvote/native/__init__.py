@@ -84,7 +84,7 @@ trace = _function("wv_trace", size, *_grid, u8, integer, *_grid, *_normal, integ
 track_median = _function("wv_track_median", None, size, f32, i32, integer, f32, f32)
 at_points = _function("wv_at_points", None, *_grid, f32, f32, size, f32, f32)
 spread_points = _function("wv_spread_points", None, *_grid, size, f32, f32, f32, f32, f32)
-inpaint = _function("wv_inpaint", None, *_grid, f32, f32, integer, integer, f32)
+inpaint = _function("wv_inpaint", None, *_grid, f32, u8, integer, integer, f32)
 sheet_curve = _function("wv_sheet_curve", size, *_grid, f32, f32, f32, f32, double, double, double, double, double,
                         double, integer, integer, double, size, f64, f64)
 sheet_extend = _function("wv_sheet_extend", None, *_grid, f32, f32, f32, f32, double, size, size, size, double,

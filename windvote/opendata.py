@@ -204,6 +204,15 @@ class Scroll:
         level = int(round(math.log2(fit_voxels * self.factor)))
         return Zarr(f"{self.volume}{level}/")
 
+    def ink(self, fit_voxels):
+        """The newest public 3D ink map with voxels `fit_voxels` fit voxels wide, or None."""
+        found = [re.search(r"-L(\d+)\.zarr/$", f) for f in listing(f"{self.name}/representations/predictions/ink-3d/")[0] if self.scan in f]
+        found = [m for m in found if m]
+        if not found:
+            return None
+        level = int(round(math.log2(fit_voxels * self.factor))) - int(found[-1].group(1))  # L: the level of the scan it was made on
+        return Zarr(f"{found[-1].string}{level}/")
+
     def axis(self):
         """Published scroll axis: rows of (z, y, x) in fit voxels, or None."""
         files = [f for f in listing(f"{self.name}/representations/umbilicus/")[1] if self.scan in f and f.endswith(".json")]

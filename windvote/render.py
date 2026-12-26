@@ -227,17 +227,20 @@ def _stack(scan, mesh, normal, step, layers, voxel, per):
     return out
 
 
-def render(scroll, points, step, voxel=4, layers=(-1, 0, 1), width=4096):
-    """Mean of the scan over `layers` (in pixels, along the normal of the sheet).
+def render(scroll, points, step, voxel=4, layers=(-1, 0, 1), width=4096, ink=False):
+    """Mean of the scan over `layers` (in pixels, along the normal of the sheet), or the strongest
+    ink there, when the scroll has a public 3D ink map.
 
     voxel  size of the scan voxels to read and of the pixels, in fit voxels
     Returns (image, mask).
     """
-    scan, columns = scroll.ct(voxel), int(points.shape[1] * step / voxel)
+    scan, columns = scroll.ink(voxel) if ink else scroll.ct(voxel), int(points.shape[1] * step / voxel)
+    if scan is None:
+        raise ValueError(f"{scroll.name} has no 3D ink map in the open data")
     image, mask = [], []
     for c in range(0, columns, width):
         volume = surface_volume(scan, points, step, voxel, layers, (c, c + width), voxel=voxel)
-        image.append(np.rint(volume.mean(0, dtype=np.float32)).astype(np.uint8))
+        image.append(volume.max(0) if ink else np.rint(volume.mean(0, dtype=np.float32)).astype(np.uint8))
         mask.append(volume.any(0))
     return np.concatenate(image, 1), np.concatenate(mask, 1)
 

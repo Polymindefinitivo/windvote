@@ -190,41 +190,53 @@ Without the last touch the share within ¼ is 65.5 %.
 
 ### PHercParis4 (Scroll 1)
 
-The scroll of the 2023 Grand Prize, with about 125 windings. It was never used to choose a setting. A slab of
-2.5 mm (slices 1100–1132, 77 µm each) took 9 minutes.
+The scroll of the 2023 Grand Prize, with about 130 windings. It was never used to choose a setting. We solved two
+stretches: slices 1100–1132 (2.5 mm, 9 minutes) and slices 1690–2040 (27 mm, 93 minutes), of 77 µm each.
+
+**The text.** The 27 mm stretch unrolls into one mesh of 7.33 m, 100 windings, 1,706 cm². We pulled 86 cm of it onto the papyrus, windings
+45 to 28, and read the team's public 3D ink map on it: about twelve columns of text
+([picture](docs/ink_paris4_all.png)). There is no cut in it and nobody chose a path. For 77 cm the strip runs
+along the published segments w028–037 and w038–045, and 98.6 % of its points lie within 8 fit voxels (77 µm) of them,
+82.5 % within 4.
 
 **Against points placed by hand.** The inputs of the team's newest spiral fit (dataset of 19 October 2026) hold
 points that annotators placed on one sheet after another, with their numbers. windvote has never used them.
-Sixteen sets lie in the slab. For every pair of points of a set we compare the two numbers with the field:
+Eighty-two sets lie in the two stretches. For every pair of points of a set we compare the two numbers with the field:
 
-| windings between the two points | pairs | same count | at most one off |
-|---|---|---|---|
-| 1 | 149 | 98.7 % | 100 % |
-| 2 | 133 | 96.2 % | 100 % |
-| 3–5 | 322 | 97.5 % | 100 % |
-| 6–10 | 403 | 98.5 % | 100 % |
-| 11–20 | 535 | 99.6 % | 100 % |
-| 21–40 | 257 | 98.8 % | 100 % |
+| windings between the two points | pairs | same count | at most one off | same count, both inside of winding 64 | both outside |
+|---|---|---|---|---|---|
+| 1 | 672 | 98.4 % | 100 % | 100 % (467) | 94.1 % (187) |
+| 2 | 590 | 96.9 % | 99.8 % | 99.8 % (424) | 87.5 % (136) |
+| 3–5 | 1,350 | 96.1 % | 99.5 % | 99.8 % (1,043) | 78.1 % (219) |
+| 6–10 | 1,394 | 97.5 % | 99.9 % | 99.8 % (1,181) | 75.2 % (113) |
+| 11–20 | 1,641 | 97.8 % | 100 % | 99.7 % (1,505) | 31.8 % (22) |
+| 21–40 | 1,333 | 99.1 % | 100 % | 99.5 % (1,227) | |
+| more than 40 | 122 | 100 % | 100 % | 100 % (74) | |
 
 (`python benchmarks/hand_points.py out/winding.npz`.) People place such points where the sheets can be told
 apart, so these numbers say little about the worst places.
 
 **Against the two published spirals.** The team has published two spirals of this scroll, one in July 2026
 (segments w010–w129) and one in September (generation 19), both fitted with many annotations. They do not
-always agree, so neither can be right everywhere. We take the 252,021 points of the slab where a sheet of the one passes
-within 29 µm of a sheet of the other, draw pairs at the same angle, and ask whether two solutions count the
-same windings between the two points:
+always agree, so neither can be right everywhere. We take the points of the two stretches where a sheet of the one passes
+within 29 µm of a sheet of the other (252,021 and 576,244 points), draw pairs at the same angle, and ask whether two solutions
+count the same windings between the two points:
 
 | | windings between them | July = September | windvote = July | windvote = September |
 |---|---|---|---|---|
-| windings 10–63 | 1 | 88.4 % | 88.5 % | 85.8 % |
+| windings 10–63, slices 1690–2040 | 1 | 93.5 % | 92.2 % | 90.4 % |
+| | 11–20 | 89.8 % | 88.8 % | 87.7 % |
+| windings 10–63, slices 1100–1132 | 1 | 88.4 % | 88.5 % | 85.8 % |
 | | 11–20 | 80.6 % | 81.8 % | 77.1 % |
-| windings 64–129 | 1 | 61.8 % | 50.4 % | 47.9 % |
+| windings 64–129, slices 1690–2040 | 1 | 60.7 % | 53.8 % | 49.4 % |
+| | 11–20 | 19.5 % | 6.3 % | 4.0 % |
+| windings 64–129, slices 1100–1132 | 1 | 61.8 % | 50.4 % | 47.9 % |
 | | 11–20 | 23.0 % | 17.4 % | 19.8 % |
 
 In the inner half windvote agrees with either of them about as often as they agree with each other. In the
 outer half, where the sheets are pressed together and the last ones are missing on one side, nobody agrees
-with anybody, and windvote less than the others.
+with anybody, and windvote less than the others. From winding 84 outwards in slices 1690–2040 it counts more windings
+than both spirals: two more at winding 88, six more at winding 105. We do not know yet who is right.
 
 ### PHerc0800
 
@@ -250,6 +262,8 @@ The whole of PHerc0332 (1050 slices of 77 µm, 69 million cells of papyrus) on t
 The process never took more than 4 GB of memory; it needs about 8 GB of disk for working files. Most steps run on one
 core, and other jobs were running on the second. Unrolling the sheet takes another 5 minutes and pulling it
 onto the papyrus 12, plus the time to read the scan.
+
+PHercParis4 is wider and wound more tightly: 27 mm of it took 93 minutes and up to 4.7 GB.
 
 ## 4. Where it fails, and why
 
@@ -312,15 +326,35 @@ field has jumped to another sheet. `python -m windvote check` lists these places
 a segment to a whole spiral fit, as a point collection for VC3D. First come those where the scan itself shows
 that the mesh goes through air from one sheet to the next.
 
-On PHercParis4, slices 1100–1132:
-
-* **Ten windings that must be right** (July segment w028–037; its published ink image shows unbroken columns of text):
-  the two counts agree at 99.9 % of the points, and no place is listed.
-* **The spiral of September 2026**, the team's newest: sixty places. We looked at the first 16 in the scan. At 11
-  of them the mesh visibly crosses a gap from one sheet to the next, at one it is the field that is torn, and at
-  four we cannot tell. The first eight:
+**The spiral of September 2026** of PHercParis4 is the team's newest. Here are the first eight of the sixty places that the
+list holds for slices 1100–1132:
 
 ![The first eight places of the list, the scan straightened along the mesh](docs/check_paris4.png)
+
+We looked at the first 16 places of each of the two stretches in the scan:
+
+| | the mesh visibly crosses a gap to the next sheet | the field is torn | we cannot tell |
+|---|---|---|---|
+| slices 1100–1132 | 11 | 1 | 4 |
+| slices 1690–2040 | 11 | 0 | 5 |
+
+**Where the jumps are.** The same count for ranges of windings, slices 1690–2040, each range by itself. The two segments of July serve as a control:
+their published ink image shows unbroken columns of text, so most of their sheet must be right.
+
+| mesh | windings | the two counts agree | jumps through the air | slow crossings |
+|---|---|---|---|---|
+| September | 10–27 | 96.0 % | 10 | 3 |
+| September | 28–37 | 98.5 % | 2 | 1 |
+| September | 38–45 | 97.2 % | 4 | 11 |
+| September | 46–63 | 91.6 % | 28 | 49 |
+| September | 64–84 | 47.7 % | 74 | 126 |
+| July, w028–037 | 28–37 | 99.7 % | 2 | 11 |
+| July, w038–045 | 38–45 | 98.8 % | 2 | 37 |
+
+The surest hundred places of the September mesh (`mesh/intermediate/tifxyz_normalized`, slices 1690–2040) are in
+[examples/paris4_generation19_places.json](examples/paris4_generation19_places.json), in the format and the coordinates of the
+team's `relative_windings.json`. Finely sampled meshes, such as those of July, are read at every second or third node, so
+that a jump means the same on all of them.
 
 The list holds pairs of points with the winding numbers that the field gives them. A pair that a person
 confirms can go back into the fit as it is, as a relative winding constraint. Whether the mesh or the field is wrong
