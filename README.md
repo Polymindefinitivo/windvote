@@ -12,13 +12,15 @@ It writes the three things that the rest of the pipeline needs:
 * a surface volume around it, the input of the public ink models,
 * winding constraints for the official spiral fit (`--winding-inference` store).
 
-And it checks meshes that others made: it lists the places where they jump to another sheet.
+And it checks meshes that others made: it lists the places where they jump to another sheet. And it makes any ink
+map clearer by telling it where the lines of writing fall ([below](#it-tells-the-ink-models-where-the-lines-are)).
 
 | | |
 |---|---|
 | Official slice-line benchmark, PHerc0332 | 65.3 / 88.9 % within ¼ / ½ winding. The team's best published fit, made with annotations: 60.0 / 88.0 %. [scrollturns](https://github.com/NikhilGogu/scrollturns), on a GPU with the team's network of 18 December: 83.1 / 94.4 % |
 | Points placed by hand, PHercParis4 | wrong count in 2.6 % of 5,960 pairs. The team's newest spiral, made with annotations: 5.8 % |
 | Cost | 77 minutes on two CPU cores for all of PHerc0332. No GPU, no annotations |
+| Public ink maps told where the lines fall, all 122 with hand labels | AUC 0.829 → 0.867, better in 118. No labels, no training, no GPU |
 
 ## It ends in letters
 
