@@ -3,8 +3,8 @@
 python benchmarks/lines_on_labels.py cache/ [--weight 0.5] [--scrolls PHerc0841 ...]
 
 Every segment of the open data that has hand-drawn ink labels is taken, with every ink map published for
-it.  Each map (its published preview in ink-detection/downsampled, brought to 0.1 mm) is scored as it is and after `lines.refine`,
-against the labels, inside the supervision mask and inside the validation mask: area under the ROC curve
+it.  Each map (its published preview in ink-detection/downsampled, brought to 0.1 mm) is scored as it is, after `lines.refine`,
+and, as a control, with the lines moved by half their pitch, against the labels, inside the supervision mask and inside the validation mask: area under the ROC curve
 and average precision.  One row per map and mask goes to cache/lines_on_labels.csv.
 
 The settings of `lines` were chosen on the segments of DEVELOPMENT and on nothing else; the column
@@ -201,7 +201,8 @@ def main():
             ink = data[key].astype(np.float32) / 255
             papyrus = sheet if sheet is not None else ink > 0
             before = logit(ink)
-            after = logit(lines.refine(np.where(papyrus, np.maximum(ink, .5 / 255), 0), MM, args.weight))
+            near = lines.at(np.where(papyrus, np.maximum(ink, .5 / 255), 0), MM)
+            after, moved = before + lines.nudge(near, args.weight), before + lines.nudge(-near, args.weight)
             for mask in ("supervision", "validation"):
                 if f"label_{mask}" not in data.files:
                     continue
@@ -212,7 +213,8 @@ def main():
                                      development=(scroll, name[:14]) in DEVELOPMENT,
                                      auc_before=auc(hand, before[where]), auc_after=auc(hand, after[where]),
                                      ap_before=average_precision(hand, before[where]),
-                                     ap_after=average_precision(hand, after[where])))
+                                     ap_after=average_precision(hand, after[where]),
+                                     auc_moved=auc(hand, moved[where]), ap_moved=average_precision(hand, moved[where])))
         print(scroll, name, len(rows), flush=True)
     with open(cache / "lines_on_labels.csv", "w", newline="") as out:
         table = csv.DictWriter(out, rows[0])
@@ -223,10 +225,11 @@ def main():
         for mask in ("supervision", "validation"):
             some = [r for r in part if r["mask"] == mask]
             if some:
-                mean = {k: np.mean([r[k] for r in some]) for k in ("auc_before", "auc_after", "ap_before", "ap_after")}
+                mean = {k: np.mean([r[k] for r in some]) for k in ("auc_before", "auc_after", "ap_before", "ap_after", "auc_moved")}
                 print(f"{'development' if development else 'not used for tuning':20} {mask:12} {len(some):3} maps  "
                       f"AUC {mean['auc_before']:.4f} -> {mean['auc_after']:.4f} (better in {sum(r['auc_after'] > r['auc_before'] for r in some)})  "
-                      f"AP {mean['ap_before']:.4f} -> {mean['ap_after']:.4f} (better in {sum(r['ap_after'] > r['ap_before'] for r in some)})")
+                      f"AP {mean['ap_before']:.4f} -> {mean['ap_after']:.4f} (better in {sum(r['ap_after'] > r['ap_before'] for r in some)})  "
+                      f"lines moved: AUC {mean['auc_moved']:.4f}")
 
 
 if __name__ == "__main__":

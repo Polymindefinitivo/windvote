@@ -168,6 +168,24 @@ def field(ink, pixel, window=50., step=25., pitch=PITCH, slopes=SLOPES):
     return total / np.maximum(weight, 1e-6), pixel, float(common)
 
 
+def _sample(lines, coarse, pixel, rows, columns):
+    """The real part of `field`, +1 in a line and -1 in a gap, at the given rows of a map of `columns` columns."""
+    where = [np.clip((q + .5) * pixel / coarse - .5, 0, m - 1) for q, m in ((rows, lines.shape[0]), (np.arange(columns), lines.shape[1]))]
+    y, x = np.meshgrid(*where, indexing="ij")
+    return map_coordinates(lines.real, (y, x), order=1)
+
+
+def nudge(near, weight=WEIGHT):
+    """What the lines add to the logit of the ink: up in a line, down in a gap, nothing where they are not known."""
+    return weight * (np.log(.1 + (1 + near) / 2) - np.log(.6))
+
+
+def at(ink, pixel, guide=None, **options):
+    """+1 in the middle of a line, -1 in the middle of a gap, 0 where no lines were found; as big as the map."""
+    lines, coarse, _ = field(ink if guide is None else guide, pixel, **options)
+    return _sample(lines, coarse, pixel, np.arange(np.shape(ink)[0]), np.shape(ink)[1]).astype(np.float32)
+
+
 def refine(ink, pixel, weight=WEIGHT, guide=None, **options):
     """An ink map (uint8, or 0..1) told where the lines fall.  Nothing is drawn: every pixel only gets more or less likely.
 
@@ -176,14 +194,11 @@ def refine(ink, pixel, weight=WEIGHT, guide=None, **options):
     ink = np.asarray(ink)
     whole = ink.dtype == np.uint8
     lines, coarse, _ = field(ink if guide is None else guide, pixel, **options)
-    where = [np.clip((np.arange(n) + .5) * pixel / coarse - .5, 0, m - 1) for n, m in zip(ink.shape, lines.shape)]
     out = np.empty_like(ink)
     for rows in np.array_split(np.arange(ink.shape[0]), ink.shape[0] // 512 + 1):
-        y, x = np.meshgrid(where[0][rows], where[1], indexing="ij")
-        near = map_coordinates(lines.real, (y, x), order=1)
+        near = _sample(lines, coarse, pixel, rows, ink.shape[1])
         chance = (ink[rows].astype(np.float32) + .5) / 256 if whole else ink[rows].astype(np.float32).clip(1e-6, 1 - 1e-6)
-        logit = np.log(chance / (1 - chance)) + weight * (np.log(.1 + (1 + near) / 2) - np.log(.6))
-        new = 1 / (1 + np.exp(-logit))
+        new = 1 / (1 + np.exp(-(np.log(chance / (1 - chance)) + nudge(near, weight))))
         out[rows] = np.where(ink[rows] > 0, np.rint(new * 256 - .5).clip(1, 255) if whole else new, 0)
     return out
 

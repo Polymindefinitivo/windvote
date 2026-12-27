@@ -1,0 +1,78 @@
+# Telling the ink models where the lines fall
+
+**The public ink models decide every pixel from a window of 2 to 4 mm. Lines of Herculaneum handwriting are 5 to 7 mm
+apart. So no model can know whether a dark spot lies on a line of writing or in the gap between two lines. The sheet
+knows: the ink of the same line, to the left and to the right, shows where every line runs.**
+
+`windvote refine` tells an ink map where the lines fall, and nothing else. It needs no labels, no training and no GPU,
+and it takes about two seconds for a segment of 200 cm² at 0.1 mm.
+
+```
+python -m windvote lines  ink.tif --um 9.362              # are there lines?  pitch, slope and how sure, piece by piece
+python -m windvote refine ink.tif better.tif --um 9.362   # the same map, told where the lines fall
+```
+
+![Before and after, on four scrolls](lines_before_after.png)
+
+The four rows were chosen by a rule, not by eye: per scroll, the segment with the median gain among the segments that
+were never used to tune anything (the lower of the two middle ones), and in it the 25 × 40 mm with the most hand-labelled
+ink. The gains are shown under the middle column.
+
+## How
+
+1. **Find the lines** (`lines.find`). A piece of the map, 5 cm square, is cut into upright strips 3 mm wide. In each
+   strip the ink is summed along the rows. Where there is writing, the strips agree on a pattern that repeats at the
+   pitch of the lines, and keep agreeing when they are slid by the slope of the lines. How sure that is comes from sliding
+   every strip up or down at random, which keeps its strokes and takes only the lines away. One pitch is kept for the
+   whole sheet, the one that most pieces agree on; the slope is every piece's own.
+2. **Place every pixel between two lines** (`lines.field`). For every place, the phase of the lines (0 in the middle of a
+   line, π in the middle of a gap) and how sure it is, from the ink of the same rows **more than 3 mm to its left and
+   right only**. The place itself, and what any model saw around it, are left out: the field does not repeat the map.
+3. **Tell the map** (`lines.refine`). The logit of the ink goes up by at most 0.30 in the middle of a line and down by at
+   most 0.90 in the middle of a gap, less where the lines are less sure. Nothing is drawn or erased: a stroke that the
+   model saw clearly in a gap stays.
+
+## Results
+
+Every segment of the open data that has hand-drawn ink labels, with every ink map published for it: 28 segments of 7 scrolls,
+six models (Reader V3 and V4, Argus V3 and the hybrid model on 9 µm scans, new_canon on 2.4 µm scans, mrg20736 on
+1.1 µm scans). Each map, brought to 0.1 mm, is scored against the labels inside the supervision mask and inside the
+validation mask. Reproduce with `python benchmarks/lines_on_labels.py cache/` (it downloads about 100 MB).
+
+The settings (pieces of 5 cm, one pitch per sheet, weight 0.5) were chosen on 13 segments, *development* below. The other
+15 segments were not used to choose any setting.
+
+| segments | mask | maps | AUC before | AUC after | better | AP before | AP after | better | lines moved by half a pitch: AUC |
+|---|---|---|---|---|---|---|---|---|---|
+| never used for tuning | supervision | 43 | 0.826 | **0.843** | 37 | 0.744 | **0.760** | 33 | 0.764 |
+| never used for tuning | validation | 24 | 0.837 | **0.865** | 21 | 0.367 | **0.387** | 21 | 0.758 |
+| development | supervision | 34 | 0.818 | 0.840 | 32 | 0.746 | 0.766 | 30 | 0.751 |
+| development | validation | 21 | 0.842 | 0.871 | 18 | 0.736 | 0.759 | 18 | 0.776 |
+
+In all, the area under the ROC curve rises in 108 of 122 maps and the average precision in 102. The last column is the
+control: the same nudge with the lines moved by half their pitch, so that it pushes ink into the gaps. It makes 117 of the
+122 maps worse than they were (AUC 0.761 on average, against 0.829 before), so the gain comes from where the lines are and
+not from smoothing. The five exceptions are maps that were close to chance already.
+
+By model, on the segments never used for tuning:
+
+| model | scan | maps | AUC before | AUC after |
+|---|---|---|---|---|
+| Argus V3 | 9.4 µm | 6 | 0.865 | 0.891 |
+| Reader V3 | 9.4 µm | 6 | 0.852 | 0.891 |
+| Reader V4 | 9.4 µm | 6 | 0.844 | 0.884 |
+| hybrid 3D/2D | 9.4 µm | 6 | 0.731 | 0.785 |
+| new_canon | 2.4 µm | 26 | 0.919 | 0.927 |
+| mrg20736 | 1.1 µm | 17 | 0.704 | 0.719 |
+
+The weaker the model, the more it gains. On PHerc0841, none of whose segments was used to choose a setting, all five maps
+of all three segments: AUC 0.841 → 0.876, better in 29 of 30.
+
+## Limits
+
+* Scored on the published previews brought to 0.1 mm, not on the maps at full resolution.
+* It needs lines. Where a piece shows none (bare papyrus, a sheet that changes inside 5 cm) the field is unsure and the
+  nudge falls to nothing; where lines bend within 5 cm it is weaker.
+* It can make a model surer of ink that lies on a line but is not ink. It cannot make a letter that no model saw.
+* The worst cases are mrg20736 maps of PHerc1667 and PHerc0139 (AUC down by up to 0.035), where the published map has
+  holes inside the papyrus.
