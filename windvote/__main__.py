@@ -1,4 +1,4 @@
-"""Command line:  python -m windvote solve PHerc0332 out/ --sense -1"""
+"""Command line:  python -m windvote solve PHerc0332 out/ --sense -1   or   python -m windvote refine ink.png better.png --um 9.362"""
 import argparse
 import json
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from . import check as checking
-from . import export, ink, opendata, pipeline, render, sheet
+from . import export, ink, lines, opendata, pipeline, render, sheet
 
 
 def main():
@@ -62,7 +62,36 @@ def main():
     read.add_argument("--zoom", type=int, default=1, help="2 for small handwriting, letters of 2-3 mm")
     read.add_argument("--shift", type=float, default=ink.ON_THE_INK, help="fit voxels outwards from the mesh to the layers read")
     read.add_argument("--part", type=int, nargs=4, metavar=("R0", "R1", "C0", "C1"), help="only these rows and columns of the mesh")
+    found = commands.add_parser("lines", help="are there lines of writing on an ink map?  Their pitch, slope and how sure, piece by piece")
+    found.add_argument("map", help="ink map: png, tif or npy, 0 where there is no papyrus")
+    found.add_argument("--um", type=float, required=True, help="pixel size of the map in micrometres, e.g. 9.362 or 2.4")
+    found.add_argument("--window", type=float, default=50., help="size of a piece in mm")
+    found.add_argument("--shuffles", type=int, default=200, help="how sure: the lines are compared with that many shuffled sheets")
+    better = commands.add_parser("refine", help="an ink map told where the lines of writing fall: less ink in the gaps, more in the lines")
+    better.add_argument("map", help="ink map: png, tif or npy, 0 where there is no papyrus")
+    better.add_argument("output", help="map to write, of the same size and kind (png, tif or npy)")
+    better.add_argument("--um", type=float, required=True, help="pixel size of the map in micrometres")
+    better.add_argument("--weight", type=float, default=lines.WEIGHT, help="how much the lines count; 0 changes nothing")
+    better.add_argument("--guide", help="another map of the same sheet and size that shows the lines better, e.g. the mean of several models")
     args = parser.parse_args()
+
+    if args.command == "lines":
+        ink_map = lines.load(args.map)
+        rows = lines.survey(ink_map, args.um / 1000, args.window, args.window / 2, shuffles=args.shuffles)
+        print("top mm  left mm  strength  pitch mm  slope  p")
+        for top, left, strength, pitch, slope, p in rows:
+            print(f"{top:6.1f} {left:8.1f} {strength:9.2f} {pitch:9.2f} {slope:6.2f}  {p:.3f}")
+        limit = max(.01, 1.5 / (1 + args.shuffles))                 # with few shuffles p cannot get below 1 / (1 + shuffles)
+        sure = rows[rows[:, 5] <= limit] if len(rows) else rows
+        if len(sure):
+            print(f"lines in {len(sure)} of {len(rows)} pieces (p <= {limit:.3f}), {np.median(sure[:, 3]):.2f} mm apart")
+        else:
+            print(f"no lines found in {len(rows)} pieces")
+        return
+    if args.command == "refine":
+        guide = lines.load(args.guide) if args.guide else None
+        lines.save(args.output, lines.refine(lines.load(args.map), args.um / 1000, args.weight, guide))
+        return
 
     if args.command == "solve":
         scroll = opendata.Scroll(args.scroll)
