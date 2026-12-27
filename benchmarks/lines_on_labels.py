@@ -9,7 +9,7 @@ pitch, against the labels, inside the supervision mask and inside the validation
 and average precision.  One row per map and mask goes to cache/lines_on_labels.csv.
 
 The settings of `lines` were chosen on the segments of DEVELOPMENT and on nothing else; the column
-`development` says which rows those are.  Downloads stay in the cache folder (about 100 MB).
+`development` says which rows those are.  Downloads stay in the cache folder (about 30 MB).
 """
 import argparse
 import concurrent.futures

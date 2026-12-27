@@ -39,7 +39,7 @@ with the most hand-labelled ink. Under each map, its AUC over the whole mask of 
 Every segment of the open data that has hand-drawn ink labels and published ink maps, with every one of those maps: 28 segments of 7 scrolls,
 six models (Reader V3 and V4, Argus V3 and the hybrid model on 9 µm scans, new_canon on 2.4 µm scans, mrg20736 on
 1.1 µm scans). Each map, brought to 0.1 mm, is scored against the labels inside the supervision mask and inside the
-validation mask. Reproduce with `python benchmarks/lines_on_labels.py cache/` (it downloads about 100 MB).
+validation mask. Reproduce with `python benchmarks/lines_on_labels.py cache/` after `pip install .` (about 3 minutes; the cache folder ends up with about 30 MB).
 
 The settings (pieces of 5 cm, one pitch per sheet, weight 0.5) were chosen on 13 segments, *development* below. The other
 15 segments were not used to choose any setting.
