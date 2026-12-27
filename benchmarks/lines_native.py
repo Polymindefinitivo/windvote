@@ -47,6 +47,7 @@ def main():
         name = segment.rstrip("/").split("/")[-1]
         maps = [k for k in opendata.listing(segment + "ink-detection/")[1]
                 if k.endswith(".tif") and model_of(k).removesuffix("-t2") in args.models]
+        inks = {}
         for key in maps:
             local = cache / key.split("/")[-1]
             if not local.exists():
@@ -54,6 +55,9 @@ def main():
             ink = np.asarray(Image.open(local))
             if ink.dtype != np.uint8:
                 ink = np.rint(ink.astype(np.float32) / (65535 if ink.max() > 255 else 255) * 255).astype(np.uint8)
+            inks[key] = ink
+        same = [q for q in inks.values() if q.shape == next(iter(inks.values())).shape]
+        for key, ink in inks.items():
             pixel_um = float(key.split("um-")[0].split("-")[-1])
             truth = {kind: to_shape(label_near(folder, pixel_um) > 0, ink.shape) for kind, folder in labels.items()}
             papyrus = ink > 0
@@ -61,6 +65,8 @@ def main():
             before = np.log(chance / (1 - chance))
             near = lines.at(ink, pixel_um / 1000)
             after, moved = before + lines.nudge(near), before + lines.nudge(-near)
+            together = lines.at(lines.mean(same, papyrus), pixel_um / 1000) if ink.shape == same[0].shape else near
+            guided = before + lines.nudge(together)                             # lines of the mean of all maps
             for mask in ("supervision", "validation"):
                 if mask not in truth:
                     continue
@@ -70,12 +76,13 @@ def main():
                     rows.append(dict(scroll=scroll, segment=name, model=model_of(key), mask=mask, pixel_um=pixel_um,
                                      pixels=int(where.sum()), ink_pixels=int(hand.sum()),
                                      auc_before=auc(hand, before[where]), auc_after=auc(hand, after[where]),
-                                     auc_moved=auc(hand, moved[where]),
+                                     auc_moved=auc(hand, moved[where]), auc_guided=auc(hand, guided[where]),
+                                     ap_guided=average_precision(hand, guided[where]),
                                      ap_before=average_precision(hand, before[where]),
                                      ap_after=average_precision(hand, after[where])))
                     r = rows[-1]
                     print(f"{scroll} {name[:14]} {r['model']:12} {mask:11} AUC {r['auc_before']:.4f} -> {r['auc_after']:.4f} "
-                          f"(moved {r['auc_moved']:.4f})  AP {r['ap_before']:.4f} -> {r['ap_after']:.4f}", flush=True)
+                          f"(moved {r['auc_moved']:.4f}, lines of all maps {r['auc_guided']:.4f})  AP {r['ap_before']:.4f} -> {r['ap_after']:.4f}", flush=True)
     with open(cache / "lines_native.csv", "w", newline="") as out:
         table = csv.DictWriter(out, rows[0])
         table.writeheader()
@@ -85,7 +92,9 @@ def main():
         if some:
             print(f"{mask:12} {len(some)} maps  AUC {np.mean([r['auc_before'] for r in some]):.4f} -> {np.mean([r['auc_after'] for r in some]):.4f} "
                   f"(better in {sum(r['auc_after'] > r['auc_before'] for r in some)})  AP {np.mean([r['ap_before'] for r in some]):.4f} -> "
-                  f"{np.mean([r['ap_after'] for r in some]):.4f} (better in {sum(r['ap_after'] > r['ap_before'] for r in some)})")
+                  f"{np.mean([r['ap_after'] for r in some]):.4f} (better in {sum(r['ap_after'] > r['ap_before'] for r in some)})  "
+                  f"lines of all maps: AUC {np.mean([r['auc_guided'] for r in some]):.4f} (better in {sum(r['auc_guided'] > r['auc_before'] for r in some)}) "
+                  f"AP {np.mean([r['ap_guided'] for r in some]):.4f}")
 
 
 if __name__ == "__main__":

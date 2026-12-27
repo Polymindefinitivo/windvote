@@ -77,7 +77,8 @@ whose segments was used to choose a setting, all five maps of all three segments
 **At full resolution.** `python benchmarks/lines_native.py cache/ PHerc0841` scores the published tif maps of the four 9 µm
 models at their own pixel of 9.4 µm, with the labels read at their closest level: AUC 0.832 → 0.872 in the supervision masks
 (better in 11 of 12 maps) and 0.828 → 0.868 in the validation masks (12 of 12); average precision 0.696 → 0.738 and
-0.163 → 0.185. The gain is larger than on the previews.
+0.163 → 0.185. With the lines found on the mean of the four maps: 0.879 and 0.875, all 24 better. The gain is larger
+than on the previews.
 
 ## Limits
 
