@@ -52,12 +52,12 @@ The settings (pieces of 5 cm, one pitch per sheet, weight 0.5) were chosen on 13
 | development | validation | 21 | 0.842 | 0.871 | 18 | 0.736 | 0.759 | 18 | 0.887 | 19 | 0.776 |
 
 *After*: every map told where its own lines fall. *Lines of all maps*: the lines found once on the mean of all maps
-published for the segment (two to six of them, `--guide`), then every map told; still no labels. In all, the area under
+published for the segment (one to six of them, `--guide`), then every map told; still no labels. In all, the area under
 the ROC curve rises in 108 of 122 maps with their own lines (0.829 → 0.851) and in 116 with the lines of all maps
 (→ 0.867); the average precision in 102 and 109 (0.669 → 0.688 and 0.697). The last column is the
 control: the same nudge with the lines moved by half their pitch, so that it pushes ink into the gaps. It makes 117 of the
 122 maps worse than they were (AUC 0.761 on average, against 0.829 before), so the gain comes from where the lines are and
-not from smoothing. The five exceptions are maps that were close to chance already.
+not from smoothing. Three of the five exceptions are maps that were close to chance already (AUC 0.46 to 0.61).
 
 By model, on the segments never used for tuning:
 
@@ -87,5 +87,6 @@ than on the previews.
 * It needs lines. Where a piece shows none (bare papyrus, a sheet that changes inside 5 cm) the field is unsure and the
   nudge falls to nothing; where lines bend within 5 cm it is weaker.
 * It can make a model surer of ink that lies on a line but is not ink. It cannot make a letter that no model saw.
-* The worst cases are mrg20736 maps of PHerc1667 and PHerc0139 (AUC down by up to 0.035), where the published map has
-  holes inside the papyrus.
+* The worst cases are mrg20736 maps of PHerc1667 and PHerc0139 (AUC down by up to 0.035 with their own lines). These
+  maps are empty over a large part of the papyrus; with the lines of all maps, every mrg20736 map on the segments not
+  used for tuning gains.
