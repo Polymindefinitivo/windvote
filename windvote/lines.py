@@ -252,4 +252,11 @@ def save(path, ink):
     from PIL import Image
     if ink.dtype != np.uint8:
         ink = np.rint(np.clip(ink, 0, 1) * 255).astype(np.uint8)
-    Image.fromarray(ink).save(path)
+    picture = Image.fromarray(ink)
+    if path.lower().endswith((".tif", ".tiff")):
+        try:
+            picture.save(path, compression="tiff_deflate")       # as small as the published maps
+            return
+        except (OSError, ValueError, KeyError):
+            pass
+    picture.save(path)
