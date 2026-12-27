@@ -47,6 +47,23 @@ The ink model is not ours: it is [Reader V4](https://github.com/DomRusso2/reader
 Russo. Segment w030 was not among its training segments. The right sixth of the picture also lies
 on segment w029, which was.
 
+## It tells the ink models where the lines are
+
+The public ink models judge every pixel from a window of 2 to 4 mm, so they cannot know whether a dark spot lies on a line
+of writing or between two lines, which are 5 to 7 mm apart. `windvote refine` finds the lines from the ink of the same rows
+further to the left and right, and nudges the map: a little up in the lines, down in the gaps. No labels, no training, no GPU.
+
+```
+python -m windvote refine ink.tif better.tif --um 9.362
+```
+
+On every published map of every segment with hand labels (28 segments, 7 scrolls, 6 models), the AUC rises from 0.829 to
+0.851 and is better in 108 of 122 maps; on the 15 segments not used to choose any setting, 0.826 → 0.843 (supervision) and
+0.837 → 0.865 (validation). The 9 µm models gain most: Reader V4 0.844 → 0.884. With the lines moved by half a pitch, the
+same nudge makes 117 of the 122 maps worse. [How it works, every number, and the limits](docs/lines.md).
+
+![Before and after, on four scrolls](docs/lines_before_after.png)
+
 ## It follows the sheet
 
 PHerc0332 (Scroll 3) cut at one height. The blue curve is the whole sheet, 56 turns, as one line.
