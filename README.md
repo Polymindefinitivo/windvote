@@ -185,6 +185,8 @@ python -m windvote render PHercParis4 out/fine out/ink.png --voxel 2 --ink  # th
 python -m windvote rays   out/winding.npz out/rays            # store for the spiral fit
 python -m windvote check  out/winding.npz mesh/ out/check     # where does any tifxyz mesh change sheet?
 python -m windvote read   PHerc0332 out/fine out/ink --model argus-v3.pth reader-v4.pth --zoom 2  # ink on the whole sheet
+python -m windvote lines  ink.tif --um 9.362                  # are there lines of writing on an ink map?
+python -m windvote refine ink.tif better.tif --um 9.362 --guide ink.tif other.tif  # tell an ink map where the lines fall
 python -m pytest tests                                        # synthetic scroll with known truth
 ```
 
@@ -215,6 +217,7 @@ Tested with Python 3.10 and 3.13; the newest fibre maps (PHerc1667, for one) nee
   version of that day scored 63.9 / 89.0 % on them and 62.8 / 88.3 % on all. The last touch was
   added later and tuned on all 51 lines, so no line is unseen any more.
 * **Speed** was measured on one machine only (2 cores, 8 GB).
+* **`refine` needs lines of writing** and helps little where a map is already near perfect; see [docs/lines.md](docs/lines.md).
 
 ## Who made this
 
