@@ -16,7 +16,7 @@ And it checks meshes that others made: it lists the places where they jump to an
 
 | | |
 |---|---|
-| Official slice-line benchmark, PHerc0332 | 65.3 / 88.9 % within ¼ / ½ winding. Best published fit, made with annotations: 60.0 / 88.0 % |
+| Official slice-line benchmark, PHerc0332 | 65.3 / 88.9 % within ¼ / ½ winding. The team's best published fit, made with annotations: 60.0 / 88.0 %. [scrollturns](https://github.com/NikhilGogu/scrollturns), on a GPU with the team's network of 18 December: 83.1 / 94.4 % |
 | Points placed by hand, PHercParis4 | wrong count in 2.6 % of 5,960 pairs. The team's newest spiral, made with annotations: 5.8 % |
 | Cost | 77 minutes on two CPU cores for all of PHerc0332. No GPU, no annotations |
 
@@ -63,9 +63,14 @@ the unmodified official code. A point counts when it lies within ¼ or ½ windin
 |---|---|---|---|---|---|
 | Best published fit with annotations (FR20) | 60.0 % | 88.0 % | 1.06–1.12 | tracks, patches, fibres | ~5 h GPU |
 | Best published fit without annotations (windcon) | 57.0 % | 85.2 % | 1.20 | none | 3.7–6.7 h GPU |
+| [scrollturns](https://github.com/NikhilGogu/scrollturns) (25 December 2026, its author's figures) | 83.1 % | 94.4 % | 7.3 | none | ~1 h GPU and ~1 h CPU |
 | **windvote**, whole scroll (92 mm) as one problem | **65.3 %** | **88.9 %** | **0.62** | **none** | **77 min, 2 CPU cores** |
 | windvote, only the 28 mm that hold the lines | 64.6 % | 88.1 % | 0.70 | none | 23 min, 2 CPU cores |
 | windvote without fibre maps (all that the Grand Prize scrolls have) | 59.4 % | 84.4 % | | none | |
+
+scrollturns reads the scan with the team's *winding surface model v3*, published on 18 December, which tells pressed sheets
+apart far better than the maps that windvote starts from. With a graphics card, use it. windvote is for machines without one,
+and it jumps ten times less often.
 
 Part of windvote was tuned on these lines (see Limits). PHerc0139 below was never used for tuning.
 
@@ -162,6 +167,7 @@ python -m windvote render PHerc0332 out/fine out/sheet.png    # quick look at th
 python -m windvote render PHercParis4 out/fine out/ink.png --voxel 2 --ink  # the public 3D ink map on the sheet, if there is one
 python -m windvote rays   out/winding.npz out/rays            # store for the spiral fit
 python -m windvote check  out/winding.npz mesh/ out/check     # where does any tifxyz mesh change sheet?
+python -m windvote read   PHerc0332 out/fine out/ink --model argus-v3.pth reader-v4.pth --zoom 2  # ink on the whole sheet
 python -m pytest tests                                        # synthetic scroll with known truth
 ```
 
@@ -170,6 +176,10 @@ carries on where it stopped. Fibre maps are used when the scroll has them, predi
 surfaces otherwise. Axis (when none is published) and rolling sense are found out from the
 maps; `--axis` and `--sense` override them. Every point gets a confidence, and
 `rays --best 0.5` writes constraints for the surest half only. 8 GB of memory are enough.
+`read` needs PyTorch (`pip install ".[read]"`) and the checkpoint of one or more of the public 9 µm ink models (ink_9um,
+[Reader V3](https://github.com/DomRusso2/reader-v3) and [V4](https://github.com/DomRusso2/reader-v4), Argus V3); without a GPU
+it takes about 6 seconds per square centimetre and model on two cores, 24 with `--zoom 2`, which small handwriting
+needs. It carries on after an interruption.
 Tested with Python 3.10 and 3.13; the newest fibre maps (PHerc1667, for one) need 3.12 or newer, because their codec does.
 
 ## Limits
