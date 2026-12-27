@@ -62,8 +62,9 @@ def main():
     read.add_argument("--zoom", type=int, default=1, help="2 for small handwriting, letters of 2-3 mm")
     read.add_argument("--shift", type=float, default=ink.ON_THE_INK, help="fit voxels outwards from the mesh to the layers read")
     read.add_argument("--part", type=int, nargs=4, metavar=("R0", "R1", "C0", "C1"), help="only these rows and columns of the mesh")
-    found = commands.add_parser("lines", help="are there lines of writing on an ink map?  Their pitch, slope and how sure, piece by piece")
-    found.add_argument("map", help="ink map: png, tif or npy, 0 where there is no papyrus")
+    found = commands.add_parser("lines", help="are there lines of writing on an ink map?  Their pitch, slope and how sure, piece by "
+                                "piece; given several maps of a sheet, which one shows its lines best")
+    found.add_argument("map", nargs="+", help="ink map: png, tif or npy, 0 where there is no papyrus; or several maps of one sheet")
     found.add_argument("--um", type=float, required=True, help="pixel size of the map in micrometres, e.g. 9.362 or 2.4")
     found.add_argument("--window", type=float, default=50., help="size of a piece in mm")
     found.add_argument("--shuffles", type=int, default=200, help="how sure: the lines are compared with that many shuffled sheets")
@@ -76,8 +77,15 @@ def main():
                         "the lines are found on their mean, which shows them better")
     args = parser.parse_args()
 
+    if args.command == "lines" and len(args.map) > 1:
+        strength = {path: lines.find(lines.load(path), args.um / 1000, shuffles=0)[0] for path in args.map}
+        for path, value in sorted(strength.items(), key=lambda q: -q[1]):
+            print(f"{value:7.2f}  {path}")
+        print(f"strongest lines: {max(strength, key=strength.get)}  (on the public labels the map with the strongest lines "
+              "is usually the most accurate one; refine it with --guide and all the maps)")
+        return
     if args.command == "lines":
-        ink_map = lines.load(args.map)
+        ink_map = lines.load(args.map[0])
         rows = lines.survey(ink_map, args.um / 1000, args.window, args.window / 2, shuffles=args.shuffles)
         print("top mm  left mm  strength  pitch mm  slope  p")
         for top, left, strength, pitch, slope, p in rows:

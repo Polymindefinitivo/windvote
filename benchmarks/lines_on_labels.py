@@ -200,6 +200,9 @@ def main():
         sheet = data[canon[0]] > 0 if canon else None             # one papyrus for all maps of the segment
         keys = [k for k in data.files if k.startswith("map_")]
         together = lines.at(data[keys[0]], MM, guide=[data[k] for k in keys])
+        papyri = {k: sheet if sheet is not None else data[k] > 0 for k in keys}
+        strength = {k: lines.find(np.where(papyri[k], np.maximum(data[k] / 255, .5 / 255), 0), MM, shuffles=0)[0] for k in keys}
+        picked = max(strength, key=strength.get)                              # chosen without labels
         for key in keys:
             ink = data[key].astype(np.float32) / 255
             papyrus = sheet if sheet is not None else ink > 0
@@ -220,12 +223,26 @@ def main():
                                      ap_after=average_precision(hand, after[where]),
                                      auc_moved=auc(hand, moved[where]), ap_moved=average_precision(hand, moved[where]),
                                      maps=len(keys), auc_guided=auc(hand, guided[where]),
-                                     ap_guided=average_precision(hand, guided[where])))
+                                     ap_guided=average_precision(hand, guided[where]),
+                                     line_strength=strength[key], picked=key == picked))
         print(scroll, name, len(rows), flush=True)
     with open(cache / "lines_on_labels.csv", "w", newline="") as out:
         table = csv.DictWriter(out, rows[0])
         table.writeheader()
         table.writerows(rows)
+    many = {(r["segment"], r["mask"]) for r in rows if r["maps"] > 1}
+    for development in (True, False):
+        some = [r for r in rows if r["development"] == development and (r["segment"], r["mask"]) in many]
+        chosen = [r for r in some if r["picked"]]
+        best = {}
+        for r in some:
+            best[r["segment"], r["mask"]] = max(best.get((r["segment"], r["mask"]), 0), r["auc_guided"])
+        if chosen:
+            hits = sum(r["auc_guided"] == best[r["segment"], r["mask"]] for r in chosen)
+            print(f"{'development' if development else 'not used for tuning':20} segments with several maps: {len(chosen)} masks  "
+                  f"AUC of a map taken at random {np.mean([r['auc_before'] for r in some]):.4f}, of the map with the strongest lines "
+                  f"told the lines of all maps {np.mean([r['auc_guided'] for r in chosen]):.4f} (the best map in {hits}), "
+                  f"best map told them {np.mean(list(best.values())):.4f}")
     for development in (True, False):
         part = [r for r in rows if r["development"] == development]
         for mask in ("supervision", "validation"):

@@ -75,6 +75,19 @@ The weaker the model, the more it gains, and a weak map gains most from the line
 whose segments was used to choose a setting, all five maps of all three segments: AUC 0.841 → 0.876 with their own lines
 (better in 29 of 30) and 0.884 with the lines of all maps.
 
+## Which map to read?
+
+When several models have read a segment, `windvote lines` with all their maps says which one shows its lines best:
+
+```
+python -m windvote lines reader-v4.tif argus-v3.tif reader-v3.tif hybrid.tif --um 9.362
+```
+
+On the public labels, the map with the strongest lines is usually the most accurate one. Taking it, without looking at any
+label, and telling it the lines of all maps (`refine --guide`) gives an AUC of 0.911 on the 18 masks of segments with
+several maps that were not used for tuning, against 0.824 for a map taken at random and 0.927 for the best map told the
+same lines; it is the best map in 11 of the 18 (0.931, 0.824 and 0.932, and 14 of 18, on the development segments).
+
 **At full resolution.** `python benchmarks/lines_native.py cache/ PHerc0841` scores the published tif maps of the four 9 µm
 models at their own pixel of 9.4 µm, with the labels read at their closest level: AUC 0.832 → 0.872 in the supervision masks
 (better in 11 of 12 maps) and 0.828 → 0.868 in the validation masks (12 of 12); average precision 0.696 → 0.738 and
