@@ -10,6 +10,8 @@ and it takes about two seconds for a segment of 200 cm² at 0.1 mm.
 ```
 python -m windvote lines  ink.tif --um 9.362              # are there lines?  pitch, slope and how sure, piece by piece
 python -m windvote refine ink.tif better.tif --um 9.362   # the same map, told where the lines fall
+python -m windvote refine ink.tif better.tif --um 9.362 --guide ink.tif other.tif third.tif
+                                                          # the lines found on the mean of several maps of the sheet: better
 ```
 
 ![Before and after, on four scrolls](lines_before_after.png)
@@ -42,31 +44,35 @@ validation mask. Reproduce with `python benchmarks/lines_on_labels.py cache/` (i
 The settings (pieces of 5 cm, one pitch per sheet, weight 0.5) were chosen on 13 segments, *development* below. The other
 15 segments were not used to choose any setting.
 
-| segments | mask | maps | AUC before | AUC after | better | AP before | AP after | better | lines moved by half a pitch: AUC |
-|---|---|---|---|---|---|---|---|---|---|
-| never used for tuning | supervision | 43 | 0.826 | **0.843** | 37 | 0.744 | **0.760** | 33 | 0.764 |
-| never used for tuning | validation | 24 | 0.837 | **0.865** | 21 | 0.367 | **0.387** | 21 | 0.758 |
-| development | supervision | 34 | 0.818 | 0.840 | 32 | 0.746 | 0.766 | 30 | 0.751 |
-| development | validation | 21 | 0.842 | 0.871 | 18 | 0.736 | 0.759 | 18 | 0.776 |
+| segments | mask | maps | AUC before | AUC after | better | AP before | AP after | better | lines of all maps: AUC | better | lines moved by half a pitch: AUC |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| never used for tuning | supervision | 43 | 0.826 | 0.843 | 37 | 0.744 | 0.760 | 33 | **0.859** | 41 | 0.764 |
+| never used for tuning | validation | 24 | 0.837 | 0.865 | 21 | 0.367 | 0.387 | 21 | **0.876** | 22 | 0.758 |
+| development | supervision | 34 | 0.818 | 0.840 | 32 | 0.746 | 0.766 | 30 | 0.857 | 34 | 0.751 |
+| development | validation | 21 | 0.842 | 0.871 | 18 | 0.736 | 0.759 | 18 | 0.887 | 19 | 0.776 |
 
-In all, the area under the ROC curve rises in 108 of 122 maps and the average precision in 102. The last column is the
+*After*: every map told where its own lines fall. *Lines of all maps*: the lines found once on the mean of all maps
+published for the segment (two to six of them, `--guide`), then every map told; still no labels. In all, the area under
+the ROC curve rises in 108 of 122 maps with their own lines (0.829 → 0.851) and in 116 with the lines of all maps
+(→ 0.867); the average precision in 102 and 109 (0.669 → 0.688 and 0.697). The last column is the
 control: the same nudge with the lines moved by half their pitch, so that it pushes ink into the gaps. It makes 117 of the
 122 maps worse than they were (AUC 0.761 on average, against 0.829 before), so the gain comes from where the lines are and
 not from smoothing. The five exceptions are maps that were close to chance already.
 
 By model, on the segments never used for tuning:
 
-| model | scan | maps | AUC before | AUC after |
-|---|---|---|---|---|
-| Argus V3 | 9.4 µm | 6 | 0.865 | 0.891 |
-| Reader V3 | 9.4 µm | 6 | 0.852 | 0.891 |
-| Reader V4 | 9.4 µm | 6 | 0.844 | 0.884 |
-| hybrid 3D/2D | 9.4 µm | 6 | 0.731 | 0.785 |
-| new_canon | 2.4 µm | 26 | 0.919 | 0.927 |
-| mrg20736 | 1.1 µm | 17 | 0.704 | 0.719 |
+| model | scan | maps | AUC before | AUC after | lines of all maps |
+|---|---|---|---|---|---|
+| Argus V3 | 9.4 µm | 6 | 0.865 | 0.891 | 0.891 |
+| Reader V3 | 9.4 µm | 6 | 0.852 | 0.891 | 0.890 |
+| Reader V4 | 9.4 µm | 6 | 0.844 | 0.884 | 0.885 |
+| hybrid 3D/2D | 9.4 µm | 6 | 0.731 | 0.785 | 0.823 |
+| new_canon | 2.4 µm | 26 | 0.919 | 0.927 | 0.928 |
+| mrg20736 | 1.1 µm | 17 | 0.704 | 0.719 | 0.761 |
 
-The weaker the model, the more it gains. On PHerc0841, none of whose segments was used to choose a setting, all five maps
-of all three segments: AUC 0.841 → 0.876, better in 29 of 30.
+The weaker the model, the more it gains, and a weak map gains most from the lines of the others. On PHerc0841, none of
+whose segments was used to choose a setting, all five maps of all three segments: AUC 0.841 → 0.876 with their own lines
+(better in 29 of 30) and 0.884 with the lines of all maps.
 
 **At full resolution.** `python benchmarks/lines_native.py cache/ PHerc0841` scores the published tif maps of the four 9 µm
 models at their own pixel of 9.4 µm, with the labels read at their closest level: AUC 0.832 → 0.872 in the supervision masks

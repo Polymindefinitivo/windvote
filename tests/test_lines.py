@@ -110,3 +110,13 @@ def test_maps_are_read_and_written_as_they_were(tmp_path):
     wide = (sheet.astype(np.uint16) * 257)
     Image.fromarray(wide).save(tmp_path / "b.tif")
     assert np.abs(lines.load(tmp_path / "b.tif") - sheet / 255).max() < 1e-6
+
+
+def test_a_guide_shows_the_lines_of_a_weak_map():
+    strong = strokes(ink=.5).astype(np.uint8)
+    noise = np.random.default_rng(5).normal(100, 25, strong.shape).clip(1, 255)
+    weak = (.03 * strong + .97 * noise).astype(np.uint8)                   # the same lines, hard to see
+    lines_at = np.minimum(q := (np.arange(500) * MM - 1.2) / 5.5 % 1, 1 - q)
+    gap = np.abs(q - .5) < .12
+    alone, guided = (lines.refine(weak, MM, guide=g).astype(float) - weak for g in (None, [weak, strong]))
+    assert guided[60:440][gap[60:440]].mean() < alone[60:440][gap[60:440]].mean() - 5

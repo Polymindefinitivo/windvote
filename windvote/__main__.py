@@ -72,7 +72,8 @@ def main():
     better.add_argument("output", help="map to write, of the same size and kind (png, tif or npy)")
     better.add_argument("--um", type=float, required=True, help="pixel size of the map in micrometres")
     better.add_argument("--weight", type=float, default=lines.WEIGHT, help="how much the lines count; 0 changes nothing")
-    better.add_argument("--guide", help="another map of the same sheet and size that shows the lines better, e.g. the mean of several models")
+    better.add_argument("--guide", nargs="+", help="other maps of the same sheet and size (the map itself may be one of them): "
+                        "the lines are found on their mean, which shows them better")
     args = parser.parse_args()
 
     if args.command == "lines":
@@ -89,7 +90,7 @@ def main():
             print(f"no lines found in {len(rows)} pieces")
         return
     if args.command == "refine":
-        guide = lines.load(args.guide) if args.guide else None
+        guide = [lines.load(path) for path in args.guide] if args.guide else None
         lines.save(args.output, lines.refine(lines.load(args.map), args.um / 1000, args.weight, guide))
         return
 

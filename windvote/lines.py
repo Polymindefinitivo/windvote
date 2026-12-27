@@ -189,11 +189,12 @@ def at(ink, pixel, guide=None, **options):
 def refine(ink, pixel, weight=WEIGHT, guide=None, **options):
     """An ink map (uint8, or 0..1) told where the lines fall.  Nothing is drawn: every pixel only gets more or less likely.
 
-    `guide`, another map of the same sheet, may show the lines better than the map itself.
+    `guide`, another map of the same sheet and size, or a list of them, may show the lines better than the map itself:
+    the lines are then found on their mean.  On the public labels, the mean of all maps of a segment is the best guide.
     """
     ink = np.asarray(ink)
     whole = ink.dtype == np.uint8
-    lines, coarse, _ = field(ink if guide is None else guide, pixel, **options)
+    lines, coarse, _ = field(ink if guide is None else mean(guide, ink > 0), pixel, **options)
     out = np.empty_like(ink)
     for rows in np.array_split(np.arange(ink.shape[0]), ink.shape[0] // 512 + 1):
         near = _sample(lines, coarse, pixel, rows, ink.shape[1])
@@ -201,6 +202,13 @@ def refine(ink, pixel, weight=WEIGHT, guide=None, **options):
         new = 1 / (1 + np.exp(-(np.log(chance / (1 - chance)) + nudge(near, weight))))
         out[rows] = np.where(ink[rows] > 0, np.rint(new * 256 - .5).clip(1, 255) if whole else new, 0)
     return out
+
+
+def mean(maps, papyrus):
+    """The mean of one or more maps of the same size, 0..1, on the given papyrus; 0 elsewhere."""
+    maps = [maps] if isinstance(maps, np.ndarray) else list(maps)
+    share = [np.asarray(q, np.float32) / (255 if np.asarray(q).dtype == np.uint8 else 1) for q in maps]
+    return np.where(papyrus, np.maximum(np.mean(share, 0), .5 / 255), 0).astype(np.float32)
 
 
 def load(path):
