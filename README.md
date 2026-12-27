@@ -20,7 +20,7 @@ map clearer by telling it where the lines of writing fall ([below](#it-tells-the
 | Official slice-line benchmark, PHerc0332 | 65.3 / 88.9 % within ¼ / ½ winding. The team's best published fit, made with annotations: 60.0 / 88.0 %. [scrollturns](https://github.com/NikhilGogu/scrollturns), on a GPU with the team's network of 18 December: 83.1 / 94.4 % |
 | Points placed by hand, PHercParis4 | wrong count in 2.6 % of 5,960 pairs. The team's newest spiral, made with annotations: 5.8 % |
 | Cost | 77 minutes on two CPU cores for all of PHerc0332. No GPU, no annotations |
-| Public ink maps told where the lines fall, all 122 with hand labels | AUC 0.829 → 0.867, better in 118. No labels, no training, no GPU |
+| Public ink maps told where the lines fall: 77 maps of 28 segments, 122 scores on hand labels | AUC 0.8292 → 0.8513, better in 111 of 122 (`refine --guide`). No labels, no training, no GPU |
 
 ## It ends in letters
 
@@ -59,10 +59,12 @@ further to the left and right, and nudges the map: a little up in the lines, dow
 python -m windvote refine ink.tif better.tif --um 9.362 [--guide ink.tif other_model.tif ...]
 ```
 
-On every published map of every segment with hand labels (28 segments, 7 scrolls, 6 models), the AUC rises from 0.829 to
-0.851 and is better in 108 of 122 maps; with the lines found on the mean of all maps of the segment (`--guide`), to 0.867,
-better in 118. On the 15 segments not used to choose any setting: 0.826 → 0.860 (supervision) and 0.837 → 0.877 (validation).
-With the lines moved by half a pitch, the same nudge makes 117 of the 122 maps worse. [How it works, every number, and the limits](docs/lines.md).
+On every published map of every segment with hand labels (77 maps of 28 segments and 7 scrolls, 6 models), scored in the
+supervision and validation masks (122 scores; the two masks overlap), the AUC of what `refine` writes rises from 0.8292 to
+0.8461, better in 104 of 122; with the lines found on the mean of all maps of the segment (`--guide`), to 0.8513, better
+in 111. On PHerc0841 and PHerc0500P2, which no setting was chosen on: 0.8495 → 0.8893, better in 32 of 32.
+With the lines moved by half a pitch, the same nudge makes 120 of the 122 scores worse. Better ranked pixels are not yet
+read letters. [How it works, every number, and the limits](docs/lines.md).
 
 ![Before and after, on four scrolls](docs/lines_before_after.png)
 
@@ -219,7 +221,8 @@ Tested with Python 3.10 and 3.13; the newest fibre maps (PHerc1667, for one) nee
   version of that day scored 63.9 / 89.0 % on them and 62.8 / 88.3 % on all. The last touch was
   added later and tuned on all 51 lines, so no line is unseen any more.
 * **Speed** was measured on one machine only (2 cores, 8 GB).
-* **`refine` needs lines of writing** and helps little where a map is already near perfect; see [docs/lines.md](docs/lines.md).
+* **`refine` needs lines of writing**, helps little where a map is already near perfect and fills in nothing where a map
+  is empty. A weak map can find the wrong lines on its own: with several maps, use `--guide`. See [docs/lines.md](docs/lines.md).
 
 ## Who made this
 

@@ -4,7 +4,8 @@ python benchmarks/lines_native.py cache/ PHerc0841 [--models argus-v3 reader-v4 
 
 Needs the segments.json that lines_on_labels.py wrote into the same cache folder.  Every tif of the given models is
 downloaded (the 9 µm maps are 5 to 10 MB each); the labels are read at the level closest to the map's pixel and brought
-to the map's grid.  One row per map and mask goes to cache/lines_native.csv.
+to the map's grid.  The maps are scored as published and as `windvote refine` writes them (uint8), with tied values taken
+together.  One row per map and mask goes to cache/lines_native.csv.
 """
 import argparse
 import csv
@@ -61,12 +62,12 @@ def main():
             pixel_um = float(key.split("um-")[0].split("-")[-1])
             truth = {kind: to_shape(label_near(folder, pixel_um) > 0, ink.shape) for kind, folder in labels.items()}
             papyrus = ink > 0
-            chance = (ink.astype(np.float32) + .5) / 256
-            before = np.log(chance / (1 - chance))
             near = lines.at(ink, pixel_um / 1000)
-            after, moved = before + lines.nudge(near), before + lines.nudge(-near)
             together = lines.at(ink, pixel_um / 1000, guide=same) if ink.shape == same[0].shape else near
-            guided = before + lines.nudge(together)                             # lines of the mean of all maps
+            before = ink.astype(np.float32)                                     # the uint8 maps that the command writes
+            after = lines.apply(ink, near).astype(np.float32)                   # windvote refine
+            moved = lines.apply(ink, -near).astype(np.float32)                  # control: lines moved by half a pitch
+            guided = lines.apply(ink, together).astype(np.float32)              # windvote refine --guide (all maps)
             for mask in ("supervision", "validation"):
                 if mask not in truth:
                     continue
@@ -90,7 +91,7 @@ def main():
     for mask in ("supervision", "validation"):
         some = [r for r in rows if r["mask"] == mask]
         if some:
-            print(f"{mask:12} {len(some)} maps  AUC {np.mean([r['auc_before'] for r in some]):.4f} -> {np.mean([r['auc_after'] for r in some]):.4f} "
+            print(f"{mask:12} {len(some)} scores  AUC {np.mean([r['auc_before'] for r in some]):.4f} -> {np.mean([r['auc_after'] for r in some]):.4f} "
                   f"(better in {sum(r['auc_after'] > r['auc_before'] for r in some)})  AP {np.mean([r['ap_before'] for r in some]):.4f} -> "
                   f"{np.mean([r['ap_after'] for r in some]):.4f} (better in {sum(r['ap_after'] > r['ap_before'] for r in some)})  "
                   f"lines of all maps: AUC {np.mean([r['auc_guided'] for r in some]):.4f} (better in {sum(r['auc_guided'] > r['auc_before'] for r in some)}) "

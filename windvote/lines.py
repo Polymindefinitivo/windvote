@@ -217,11 +217,18 @@ def refine(ink, pixel, weight=WEIGHT, guide=None, **options):
     lines, coarse, _ = field(ink if guide is None else guide, pixel, **options)
     out = np.empty_like(ink)
     for rows in np.array_split(np.arange(ink.shape[0]), ink.shape[0] // 512 + 1):
-        near = _sample(lines, coarse, pixel, rows, ink.shape[1])
-        chance = (ink[rows].astype(np.float32) + .5) / 256 if whole else ink[rows].astype(np.float32).clip(1e-6, 1 - 1e-6)
-        new = 1 / (1 + np.exp(-(np.log(chance / (1 - chance)) + nudge(near, weight))))
-        out[rows] = np.where(ink[rows] > 0, np.rint(new * 256 - .5).clip(1, 255) if whole else new, 0)
+        out[rows] = apply(ink[rows], _sample(lines, coarse, pixel, rows, ink.shape[1]), weight)
     return out
+
+
+def apply(ink, near, weight=WEIGHT):
+    """The map nudged by `near` (+1 in a line, -1 in a gap, as `at` gives it), in the kind of the map: what `refine` does
+    once it knows where the lines are.  Places without papyrus (0) stay 0; a uint8 map stays uint8."""
+    ink = np.asarray(ink)
+    whole = ink.dtype == np.uint8
+    chance = (ink.astype(np.float32) + .5) / 256 if whole else ink.astype(np.float32).clip(1e-6, 1 - 1e-6)
+    new = 1 / (1 + np.exp(-(np.log(chance / (1 - chance)) + nudge(near, weight))))
+    return np.where(ink > 0, np.rint(new * 256 - .5).clip(1, 255) if whole else new, 0).astype(ink.dtype)
 
 
 def load(path):

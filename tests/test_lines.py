@@ -120,3 +120,12 @@ def test_a_guide_shows_the_lines_of_a_weak_map():
     gap = np.abs(q - .5) < .12
     alone, guided = (lines.refine(weak, MM, guide=g).astype(float) - weak for g in (None, [weak, strong]))
     assert guided[60:440][gap[60:440]].mean() < alone[60:440][gap[60:440]].mean() - 5
+
+
+def test_apply_is_what_refine_writes():
+    sheet = strokes(ink=.5).astype(np.uint8)
+    sheet[:30] = 0
+    other = np.roll(sheet, 3, 1)
+    assert (lines.apply(sheet, lines.at(sheet, MM)) == lines.refine(sheet, MM)).all()
+    assert (lines.apply(sheet, lines.at(sheet, MM, guide=[sheet, other])) == lines.refine(sheet, MM, guide=[sheet, other])).all()
+

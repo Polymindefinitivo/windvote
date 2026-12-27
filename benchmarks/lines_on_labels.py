@@ -2,14 +2,15 @@
 
 python benchmarks/lines_on_labels.py cache/ [--weight 0.5] [--scrolls PHerc0841 ...]
 
-Every segment of the open data that has hand-drawn ink labels is taken, with every ink map published for
-it.  Each map (its published preview in ink-detection/downsampled, brought to 0.1 mm) is scored as it is, after `lines.refine`,
-with the lines found on the mean of all maps of the segment, and, as a control, with the lines moved by half their
-pitch, against the labels, inside the supervision mask and inside the validation mask: area under the ROC curve
-and average precision.  One row per map and mask goes to cache/lines_on_labels.csv.
+Every segment of the open data that has hand-drawn ink labels and published ink maps is taken, with every one of those
+maps (its published preview in ink-detection/downsampled, brought to 0.1 mm).  Each map is scored as published and as
+windvote writes it: `refine` alone, `refine --guide` with all maps of the segment, and, as a control, the same nudge with
+the lines moved by half their pitch.  The scores are those of the uint8 maps that the command writes, inside the
+supervision mask and inside the validation mask of the segment, which overlap: area under the ROC curve and average
+precision, both with tied values taken together.  One row per map and mask goes to cache/lines_on_labels.csv.
 
-The settings of `lines` were chosen on the segments of DEVELOPMENT and on nothing else; the column
-`development` says which rows those are.  Downloads stay in the cache folder (about 30 MB).
+The settings of `lines` were chosen on the segments of DEVELOPMENT and on nothing else; the column `development` says
+which rows those are.  Downloads stay in the cache folder (about 30 MB).
 """
 import argparse
 import concurrent.futures
@@ -25,6 +26,7 @@ from pathlib import Path
 import numcodecs
 import numpy as np
 from PIL import Image
+from scipy.stats import rankdata
 
 from windvote import lines, opendata
 
@@ -151,17 +153,20 @@ def to_grid(image, pixel, shape=None, binary=False):
 
 # --- scores ---------------------------------------------------------------------------------------------
 def auc(truth, score):
-    order = np.argsort(score, kind="stable")
-    rank = np.empty(len(score))
-    rank[order] = np.arange(1, len(score) + 1)
-    ink = truth.sum()
-    return (rank[truth].sum() - ink * (ink + 1) / 2) / (ink * (len(truth) - ink))
+    """Area under the ROC curve; tied scores count half (average ranks), so that the order of the pixels plays no part."""
+    rank = rankdata(score, method="average")
+    ink = int(truth.sum())
+    return float((rank[truth].sum() - ink * (ink + 1) / 2) / (ink * (len(truth) - ink)))
 
 
 def average_precision(truth, score):
-    hits = truth[np.argsort(-score, kind="stable")]
+    """Average precision with one threshold per distinct score: tied pixels are taken together."""
+    order = np.argsort(-score, kind="stable")
+    score, hits = score[order], truth[order]
     found = np.cumsum(hits)
-    return float((found[hits] / (np.flatnonzero(hits) + 1)).mean())
+    last = np.r_[np.flatnonzero(np.diff(score) != 0), len(score) - 1]
+    precision, recall = found[last] / (last + 1), found[last] / hits.sum()
+    return float(np.sum(np.diff(np.r_[0, recall]) * precision))
 
 
 def logit(p):
@@ -180,7 +185,7 @@ def main():
     index = cache / "segments.json"
     if not index.exists():
         index.write_text(json.dumps(labelled_segments(args.scrolls)))
-    rows = []
+    rows, overlap = [], []
     for scroll, segment, labels, previews in json.loads(index.read_text()):
         if args.scrolls and scroll not in args.scrolls:
             continue
@@ -196,65 +201,64 @@ def main():
                                 **{f"map_{k}": to_grid(v, p, shape) for k, (v, p) in maps.items()})
         data = np.load(keep)
         truth = data["label_inklabels"]
+        if {"label_supervision", "label_validation"} <= set(data.files):
+            overlap.append(bool((data["label_supervision"] & data["label_validation"]).any()))
         canon = [k for k in data.files if k.startswith("map_new_canon")]
         sheet = data[canon[0]] > 0 if canon else None             # one papyrus for all maps of the segment
         keys = [k for k in data.files if k.startswith("map_")]
-        together = lines.at(data[keys[0]], MM, guide=[data[k] for k in keys])
-        papyri = {k: sheet if sheet is not None else data[k] > 0 for k in keys}
-        strength = {k: lines.find(np.where(papyri[k], np.maximum(data[k] / 255, .5 / 255), 0), MM, shuffles=0)[0] for k in keys}
-        picked = max(strength, key=strength.get)                              # chosen without labels
+        maps = [data[k] for k in keys]
         for key in keys:
-            ink = data[key].astype(np.float32) / 255
+            ink = data[key]                                        # uint8, as published; 0 where the model gave nothing
             papyrus = sheet if sheet is not None else ink > 0
-            before = logit(ink)
-            near = lines.at(np.where(papyrus, np.maximum(ink, .5 / 255), 0), MM)
-            after, moved = before + lines.nudge(near, args.weight), before + lines.nudge(-near, args.weight)
-            guided = before + lines.nudge(together, args.weight)               # lines found on the mean of all maps
+            own = lines.at(ink, MM)
+            together = lines.at(ink, MM, guide=maps)
+            scores = {"before": ink, "after": lines.apply(ink, own, args.weight),      # = windvote refine
+                      "guided": lines.apply(ink, together, args.weight),            # = windvote refine --guide (all maps)
+                      "moved": lines.apply(ink, -together, args.weight)}            # control: lines moved by half a pitch
             for mask in ("supervision", "validation"):
                 if f"label_{mask}" not in data.files:
                     continue
                 where = data[f"label_{mask}"] & papyrus
                 hand = truth[where]
                 if hand.any() and not hand.all():
-                    rows.append(dict(scroll=scroll, segment=name, model=key[4:], mask=mask, ink_pixels=int(hand.sum()),
-                                     development=(scroll, name[:14]) in DEVELOPMENT,
-                                     auc_before=auc(hand, before[where]), auc_after=auc(hand, after[where]),
-                                     ap_before=average_precision(hand, before[where]),
-                                     ap_after=average_precision(hand, after[where]),
-                                     auc_moved=auc(hand, moved[where]), ap_moved=average_precision(hand, moved[where]),
-                                     maps=len(keys), auc_guided=auc(hand, guided[where]),
-                                     ap_guided=average_precision(hand, guided[where]),
-                                     line_strength=strength[key], picked=key == picked))
+                    row = dict(scroll=scroll, segment=name, model=key[4:], mask=mask, ink_pixels=int(hand.sum()),
+                               development=(scroll, name[:14]) in DEVELOPMENT, maps=len(keys),
+                               empty=round(float((ink[where] == 0).mean()), 4))
+                    for kind, values in scores.items():
+                        values = values[where].astype(np.float32)
+                        row[f"auc_{kind}"], row[f"ap_{kind}"] = auc(hand, values), average_precision(hand, values)
+                    rows.append(row)
         print(scroll, name, len(rows), flush=True)
     with open(cache / "lines_on_labels.csv", "w", newline="") as out:
         table = csv.DictWriter(out, rows[0])
         table.writeheader()
         table.writerows(rows)
-    many = {(r["segment"], r["mask"]) for r in rows if r["maps"] > 1}
+    def line(text, some):
+        better = lambda kind, metric: sum(r[f"{metric}_{kind}"] > r[f"{metric}_before"] for r in some)
+        mean = lambda kind, metric: np.mean([r[f"{metric}_{kind}"] for r in some])
+        print(f"{text:34} {len(some):3} scores  AUC {mean('before', 'auc'):.4f} -> refine {mean('after', 'auc'):.4f} "
+              f"(better in {better('after', 'auc')}), --guide {mean('guided', 'auc'):.4f} (better in {better('guided', 'auc')}), "
+              f"lines moved {mean('moved', 'auc'):.4f} (worse in {sum(r['auc_moved'] < r['auc_before'] for r in some)})  |  "
+              f"AP {mean('before', 'ap'):.4f} -> {mean('after', 'ap'):.4f} ({better('after', 'ap')}), --guide {mean('guided', 'ap'):.4f} ({better('guided', 'ap')})")
+
+    maps = {(r["scroll"], r["segment"], r["model"]) for r in rows}
+    print(f"{len(rows)} scores: {len(maps)} maps of {len({r['segment'] for r in rows})} segments and {len({r['scroll'] for r in rows})} scrolls, "
+          f"each in its supervision mask, its validation mask or both; the two masks overlap in {sum(overlap)} of the "
+          f"{len(overlap)} segments that have both")
+    line("all", rows)
     for development in (True, False):
-        some = [r for r in rows if r["development"] == development and (r["segment"], r["mask"]) in many]
-        chosen = [r for r in some if r["picked"]]
-        best = {}
-        for r in some:
-            best[r["segment"], r["mask"]] = max(best.get((r["segment"], r["mask"]), 0), r["auc_guided"])
-        if chosen:
-            hits = sum(r["auc_guided"] == best[r["segment"], r["mask"]] for r in chosen)
-            print(f"{'development' if development else 'not used for tuning':20} segments with several maps: {len(chosen)} masks  "
-                  f"AUC of a map taken at random {np.mean([r['auc_before'] for r in some]):.4f}, of the map with the strongest lines "
-                  f"told the lines of all maps {np.mean([r['auc_guided'] for r in chosen]):.4f} (the best map in {hits}), "
-                  f"best map told them {np.mean(list(best.values())):.4f}")
-    for development in (True, False):
-        part = [r for r in rows if r["development"] == development]
         for mask in ("supervision", "validation"):
-            some = [r for r in part if r["mask"] == mask]
-            if some:
-                mean = {k: np.mean([r[k] for r in some]) for k in ("auc_before", "auc_after", "ap_before", "ap_after", "auc_moved",
-                                                                  "auc_guided", "ap_guided")}
-                print(f"{'development' if development else 'not used for tuning':20} {mask:12} {len(some):3} maps  "
-                      f"AUC {mean['auc_before']:.4f} -> {mean['auc_after']:.4f} (better in {sum(r['auc_after'] > r['auc_before'] for r in some)})  "
-                      f"AP {mean['ap_before']:.4f} -> {mean['ap_after']:.4f} (better in {sum(r['ap_after'] > r['ap_before'] for r in some)})  "
-                      f"lines moved: AUC {mean['auc_moved']:.4f}  lines of the mean of all maps: AUC {mean['auc_guided']:.4f} "
-                      f"(better in {sum(r['auc_guided'] > r['auc_before'] for r in some)}) AP {mean['ap_guided']:.4f}")
+            line(f"{'development' if development else 'not used for tuning'}, {mask}", [r for r in rows if r["development"] == development and r["mask"] == mask])
+    seen = {r["scroll"] for r in rows if r["development"]}
+    line("scrolls that development never saw", [r for r in rows if r["scroll"] not in seen])
+    line("maps that cover most of the mask", [r for r in rows if r["empty"] <= .5])
+    line("maps empty on most of the mask", [r for r in rows if r["empty"] > .5])
+    for scroll in sorted({r["scroll"] for r in rows}):
+        line(f"  {scroll}", [r for r in rows if r["scroll"] == scroll])
+    for kind, text in (("after", "refine"), ("guided", "--guide")):
+        worst = min(rows, key=lambda r: r[f"auc_{kind}"] - r["auc_before"])
+        print(f"largest fall with {text:8} AUC {worst['auc_before']:.4f} -> {worst[f'auc_{kind}']:.4f}  "
+              f"{worst['scroll']} {worst['segment']} {worst['model']} {worst['mask']}")
 
 
 if __name__ == "__main__":
