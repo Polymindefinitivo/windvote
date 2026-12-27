@@ -68,9 +68,15 @@ By model, on the segments never used for tuning:
 The weaker the model, the more it gains. On PHerc0841, none of whose segments was used to choose a setting, all five maps
 of all three segments: AUC 0.841 → 0.876, better in 29 of 30.
 
+**At full resolution.** `python benchmarks/lines_native.py cache/ PHerc0841` scores the published tif maps of the four 9 µm
+models at their own pixel of 9.4 µm, with the labels read at their closest level: AUC 0.832 → 0.872 in the supervision masks
+(better in 11 of 12 maps) and 0.828 → 0.868 in the validation masks (12 of 12); average precision 0.696 → 0.738 and
+0.163 → 0.185. The gain is larger than on the previews.
+
 ## Limits
 
-* Scored on the published previews brought to 0.1 mm, not on the maps at full resolution.
+* The tables above score the published previews brought to 0.1 mm; at full resolution only the 9 µm maps of PHerc0841
+  were scored so far.
 * It needs lines. Where a piece shows none (bare papyrus, a sheet that changes inside 5 cm) the field is unsure and the
   nudge falls to nothing; where lines bend within 5 cm it is weaker.
 * It can make a model surer of ink that lies on a line but is not ink. It cannot make a letter that no model saw.
