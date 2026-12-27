@@ -65,7 +65,7 @@ def main():
             before = np.log(chance / (1 - chance))
             near = lines.at(ink, pixel_um / 1000)
             after, moved = before + lines.nudge(near), before + lines.nudge(-near)
-            together = lines.at(lines.mean(same, papyrus), pixel_um / 1000) if ink.shape == same[0].shape else near
+            together = lines.at(ink, pixel_um / 1000, guide=same) if ink.shape == same[0].shape else near
             guided = before + lines.nudge(together)                             # lines of the mean of all maps
             for mask in ("supervision", "validation"):
                 if mask not in truth:

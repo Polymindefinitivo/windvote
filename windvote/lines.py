@@ -14,6 +14,8 @@ up or down at random, which leaves the strokes of each as they are and takes onl
 `field` then tells where every place lies between two lines, from the ink of its own line further away, and
 `refine` tells the model so: ink in the gaps becomes less likely, ink in the lines more.
 """
+import warnings
+
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, map_coordinates, uniform_filter
 
@@ -26,14 +28,29 @@ WEIGHT = .5                         # how much `refine` lets the lines count, ch
 
 
 def _coarse(ink, pixel):
-    """The map at about PIXEL mm, NaN where there is no papyrus."""
-    ink = np.asarray(ink, np.float32)
-    there = np.isfinite(ink) & (ink > 0)
+    """The map at about PIXEL mm, NaN where there is no papyrus; (map, its pixel in mm).
+
+    `ink` may also be a list of maps of the same size: then the mean of those that have papyrus at each place, every map
+    taken as 0..1 (uint8 maps are divided by 255).  Maps of any size are read a few rows at a time.
+    """
+    if isinstance(ink, (list, tuple)):
+        parts = [_coarse(q, pixel) for q in ink]
+        scale = [1 / 255 if np.asarray(q[:1]).dtype == np.uint8 else 1. for q in ink]
+        stack = np.stack([part * k for (part, _), k in zip(parts, scale)])
+        with warnings.catch_warnings():                              # places with no papyrus in any map stay NaN
+            warnings.simplefilter("ignore", RuntimeWarning)
+            return np.nanmean(stack, 0).astype(np.float32), parts[0][1]
     n = max(int(PIXEL / pixel + .5), 1)
-    rows, cols = (size // n * n for size in ink.shape)
-    cells = lambda x: x[:rows, :cols].reshape(rows // n, n, cols // n, n).sum((1, 3))
-    count = cells(there.astype(np.float32))
-    return np.where(count > n * n / 2, cells(np.where(there, ink, 0)) / np.maximum(count, 1), np.nan), pixel * n
+    rows, cols = (size // n * n for size in np.shape(ink))
+    out = np.full((rows // n, cols // n), np.nan, np.float32)
+    block = max(1, (1 << 22) // max(cols * n, 1)) * n                # rows read at once: a few million pixels
+    for top in range(0, rows, block):
+        part = np.asarray(ink[top:min(top + block, rows), :cols], np.float32)
+        there = np.isfinite(part) & (part > 0)
+        cells = lambda x: x.reshape(part.shape[0] // n, n, cols // n, n).sum((1, 3), dtype=np.float32)
+        count = cells(there)
+        out[top // n:(top + part.shape[0]) // n] = np.where(count > n * n / 2, cells(np.where(there, part, 0)) / np.maximum(count, 1), np.nan)
+    return out, pixel * n
 
 
 def _even(ink, pixel, reach=15.):
@@ -138,6 +155,8 @@ def _phase(even, pixel, pitch, slope, along=12., across=14.):
 def field(ink, pixel, window=50., step=25., pitch=PITCH, slopes=SLOPES):
     """The lines of a whole sheet as one complex picture: (picture, its pixel in mm, pitch in mm).
 
+    `ink` is a map, or a list of maps of the same sheet and size whose mean shows the lines better.
+
     Its angle is 0 in the middle of a line, pi in the middle of a gap; its size, 0 to 1, says how sure that is.
     All pieces of a sheet get one pitch, the one most of them agree on; the slope is every piece's own.
     """
@@ -191,10 +210,11 @@ def refine(ink, pixel, weight=WEIGHT, guide=None, **options):
 
     `guide`, another map of the same sheet and size, or a list of them, may show the lines better than the map itself:
     the lines are then found on their mean.  On the public labels, the mean of all maps of a segment is the best guide.
+    Maps of any size work: only a coarse copy of 0.1 mm is held whole.
     """
     ink = np.asarray(ink)
     whole = ink.dtype == np.uint8
-    lines, coarse, _ = field(ink if guide is None else mean(guide, ink > 0), pixel, **options)
+    lines, coarse, _ = field(ink if guide is None else guide, pixel, **options)
     out = np.empty_like(ink)
     for rows in np.array_split(np.arange(ink.shape[0]), ink.shape[0] // 512 + 1):
         near = _sample(lines, coarse, pixel, rows, ink.shape[1])
@@ -202,13 +222,6 @@ def refine(ink, pixel, weight=WEIGHT, guide=None, **options):
         new = 1 / (1 + np.exp(-(np.log(chance / (1 - chance)) + nudge(near, weight))))
         out[rows] = np.where(ink[rows] > 0, np.rint(new * 256 - .5).clip(1, 255) if whole else new, 0)
     return out
-
-
-def mean(maps, papyrus):
-    """The mean of one or more maps of the same size, 0..1, on the given papyrus; 0 elsewhere."""
-    maps = [maps] if isinstance(maps, np.ndarray) else list(maps)
-    share = [np.asarray(q, np.float32) / (255 if np.asarray(q).dtype == np.uint8 else 1) for q in maps]
-    return np.where(papyrus, np.maximum(np.mean(share, 0), .5 / 255), 0).astype(np.float32)
 
 
 def load(path):

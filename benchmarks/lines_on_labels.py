@@ -199,7 +199,7 @@ def main():
         canon = [k for k in data.files if k.startswith("map_new_canon")]
         sheet = data[canon[0]] > 0 if canon else None             # one papyrus for all maps of the segment
         keys = [k for k in data.files if k.startswith("map_")]
-        together = lines.at(lines.mean([data[k] for k in keys], sheet if sheet is not None else data[keys[0]] > 0), MM)
+        together = lines.at(data[keys[0]], MM, guide=[data[k] for k in keys])
         for key in keys:
             ink = data[key].astype(np.float32) / 255
             papyrus = sheet if sheet is not None else ink > 0

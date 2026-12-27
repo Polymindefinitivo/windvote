@@ -46,15 +46,16 @@ The settings (pieces of 5 cm, one pitch per sheet, weight 0.5) were chosen on 13
 
 | segments | mask | maps | AUC before | AUC after | better | AP before | AP after | better | lines of all maps: AUC | better | lines moved by half a pitch: AUC |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| never used for tuning | supervision | 43 | 0.826 | 0.843 | 37 | 0.744 | 0.760 | 33 | **0.859** | 41 | 0.764 |
-| never used for tuning | validation | 24 | 0.837 | 0.865 | 21 | 0.367 | 0.387 | 21 | **0.876** | 22 | 0.758 |
+| never used for tuning | supervision | 43 | 0.826 | 0.843 | 37 | 0.744 | 0.760 | 33 | **0.860** | 41 | 0.764 |
+| never used for tuning | validation | 24 | 0.837 | 0.865 | 21 | 0.367 | 0.387 | 21 | **0.877** | 22 | 0.758 |
 | development | supervision | 34 | 0.818 | 0.840 | 32 | 0.746 | 0.766 | 30 | 0.857 | 34 | 0.751 |
-| development | validation | 21 | 0.842 | 0.871 | 18 | 0.736 | 0.759 | 18 | 0.887 | 19 | 0.776 |
+| development | validation | 21 | 0.842 | 0.871 | 18 | 0.736 | 0.759 | 18 | 0.887 | 21 | 0.776 |
 
 *After*: every map told where its own lines fall. *Lines of all maps*: the lines found once on the mean of all maps
-published for the segment (one to six of them, `--guide`), then every map told; still no labels. In all, the area under
-the ROC curve rises in 108 of 122 maps with their own lines (0.829 → 0.851) and in 116 with the lines of all maps
-(→ 0.867); the average precision in 102 and 109 (0.669 → 0.688 and 0.697). The last column is the
+published for the segment (one to six of them, `--guide`; the mean is taken at 0.1 mm, where each map has papyrus), then
+every map told; still no labels. In all, the area under
+the ROC curve rises in 108 of 122 maps with their own lines (0.829 → 0.851) and in 118 with the lines of all maps
+(→ 0.867); the average precision in 102 and 111 (0.669 → 0.688 and 0.697). The last column is the
 control: the same nudge with the lines moved by half their pitch, so that it pushes ink into the gaps. It makes 117 of the
 122 maps worse than they were (AUC 0.761 on average, against 0.829 before), so the gain comes from where the lines are and
 not from smoothing. Three of the five exceptions are maps that were close to chance already (AUC 0.46 to 0.61).
@@ -63,9 +64,9 @@ By model, on the segments never used for tuning:
 
 | model | scan | maps | AUC before | AUC after | lines of all maps |
 |---|---|---|---|---|---|
-| Argus V3 | 9.4 µm | 6 | 0.865 | 0.891 | 0.891 |
-| Reader V3 | 9.4 µm | 6 | 0.852 | 0.891 | 0.890 |
-| Reader V4 | 9.4 µm | 6 | 0.844 | 0.884 | 0.885 |
+| Argus V3 | 9.4 µm | 6 | 0.865 | 0.891 | 0.892 |
+| Reader V3 | 9.4 µm | 6 | 0.852 | 0.891 | 0.892 |
+| Reader V4 | 9.4 µm | 6 | 0.844 | 0.884 | 0.886 |
 | hybrid 3D/2D | 9.4 µm | 6 | 0.731 | 0.785 | 0.823 |
 | new_canon | 2.4 µm | 26 | 0.919 | 0.927 | 0.928 |
 | mrg20736 | 1.1 µm | 17 | 0.704 | 0.719 | 0.761 |
@@ -77,7 +78,7 @@ whose segments was used to choose a setting, all five maps of all three segments
 **At full resolution.** `python benchmarks/lines_native.py cache/ PHerc0841` scores the published tif maps of the four 9 µm
 models at their own pixel of 9.4 µm, with the labels read at their closest level: AUC 0.832 → 0.872 in the supervision masks
 (better in 11 of 12 maps) and 0.828 → 0.868 in the validation masks (12 of 12); average precision 0.696 → 0.738 and
-0.163 → 0.185. With the lines found on the mean of the four maps: 0.879 and 0.875, all 24 better. The gain is larger
+0.163 → 0.185. With the lines found on the mean of the four maps: 0.881 and 0.877, all 24 better. The gain is larger
 than on the previews.
 
 ## Limits
