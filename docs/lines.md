@@ -16,9 +16,9 @@ python -m windvote refine ink.tif better.tif --um 9.362 --guide ink.tif other.ti
 
 ![Before and after, on four scrolls](lines_before_after.png)
 
-The four rows were chosen by a rule, not by eye: per scroll, the segment with the median gain among the segments that
-were never used to tune anything (the lower of the two middle ones), and in it the 25 × 40 mm with the most hand-labelled
-ink. The gains are shown under the middle column.
+The four rows were chosen by a rule, not by eye: per scroll, the segment with the median gain (with the lines of all maps)
+among the segments that were never used to tune anything (the lower of the two middle ones), and in it the 25 × 40 mm with
+the most hand-labelled ink. Under each map, its AUC over the whole supervision mask of the segment.
 
 ## How
 
