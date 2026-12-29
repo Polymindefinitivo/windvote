@@ -16,13 +16,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-read = ["torch"]                             # only for `windvote read`
+read = ["torch"]                             # only for `windvote read` and `windvote letters`
+train = ["torch", "opencv-python-headless"]   # only for training/letters.py
 test = ["pytest"]
 
 [tool.setuptools]
 packages = ["windvote", "windvote.native"]
 
 [tool.setuptools.package-data]
+"windvote" = ["*.npz"]
 "windvote.native" = ["*.cpp"]
 
 [tool.pytest.ini_options]

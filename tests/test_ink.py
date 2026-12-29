@@ -1,4 +1,5 @@
 """The network itself is compared with the team's in REPORT.md; here a tiny one stands in for it."""
+import copy
 import threading
 import time
 
@@ -73,19 +74,38 @@ def wavy(rows=(5, 115), columns=(5, 255), step=10):
     return mesh
 
 
-@pytest.mark.parametrize("zoom", [1, 2])
-def test_a_sheet_read_in_pieces_is_the_sheet_read_at_once(reader, tmp_path, monkeypatch, zoom):
-    mesh, step, tile = wavy(), 10, reader.tile
+def with_tiles(reader, tile):
+    """The same model, read in tiles of another size."""
+    other = copy.copy(reader)
+    other.tile, other.stride = tile, tile * 3 // 4
+    side = np.hanning(tile + 2)[1:-1]
+    other.window = np.maximum(np.outer(side, side), 1e-3).astype(np.float32)
+    return other
+
+
+@pytest.mark.parametrize("zoom, tile", [(1, 32), (2, 32), (1.5, 48)])
+def test_a_sheet_read_in_pieces_is_the_sheet_read_at_once(reader, tmp_path, monkeypatch, zoom, tile):
+    reader = with_tiles(reader, tile)
+    mesh, step, voxel = wavy(), 10, 1 / np.ceil(zoom)
     middle = round(ink.ON_THE_INK * zoom)
-    layers = render.surface_volume(Scroll().ct(1 / zoom), mesh, step, 1 / zoom, range(middle - 8, middle + 9), voxel=1 / zoom)
-    total, weight = np.zeros(layers.shape[1:]), np.zeros(layers.shape[1:])
-    for y in reader.starts(layers.shape[1]):
-        for x in reader.starts(layers.shape[2]):
+    layers = render.surface_volume(Scroll().ct(voxel), mesh, step, 1 / zoom, range(middle - 8, middle + 9), voxel=voxel)
+    size = layers.shape[1:]
+    parts, fine = {1: (1, 1), 2: (1, 2), 1.5: (2, 3)}[zoom]                  # `fine` parts of a pixel make a fit voxel
+    total, weight = np.zeros([n + tile for n in size]), np.zeros([n + tile for n in size])
+    starts = lambda n: sorted({*range(0, max(n - tile, 0) + 1, reader.stride), -(-max(n - tile, 0) // fine) * fine})
+    for y in starts(size[0]):
+        for x in starts(size[1]):
             piece = layers[:, y:y + tile, x:x + tile]
+            piece = np.pad(piece, [(0, 0), (0, tile - piece.shape[1]), (0, tile - piece.shape[2])])
             if (piece[8] > 0).mean() > .25:
                 total[y:y + tile, x:x + tile] += reader(piece[None])[0] * reader.window
                 weight[y:y + tile, x:x + tile] += reader.window
-    pool = lambda q: q.reshape(len(q) // zoom, zoom, -1, zoom).mean((1, 3))
+    rows, columns = int(size[0] / zoom), int(size[1] / zoom)
+
+    def pool(q):
+        q = q.repeat(parts, 0).repeat(parts, 1)[:rows * fine, :columns * fine]
+        return q.reshape(rows, fine, columns, fine).mean((1, 3))
+
     want = np.rint(255 * np.divide(pool(total), pool(weight), out=np.zeros_like(pool(total)), where=pool(weight) > 0))
 
     monkeypatch.setattr(ink, "PIECE", 3)
@@ -108,6 +128,20 @@ def test_a_sheet_read_in_pieces_is_the_sheet_read_at_once(reader, tmp_path, monk
     assert len(calls) == before                                              # nothing left to do
     with pytest.raises(ValueError):
         ink.read_sheet(tmp_path, Scroll(), mesh[:, :-4], step, {"tiny": reader}, zoom, log=None)
+
+
+def test_several_zooms_are_averaged(reader, tmp_path):
+    reader = with_tiles(reader, 48)
+    alone = [ink.read_sheet(tmp_path / f"{z}", Scroll(), wavy(), 10, {"tiny": reader}, z, log=None)["tiny"] for z in (1, 1.5, 2)]
+    found = ink.read_zooms(tmp_path / "all", Scroll(), wavy(), 10, {"tiny": reader}, (1, 1.5, 2), log=None)["tiny"]
+    assert found.shape == alone[0].shape and np.array_equal(found, ink.blend(alone))
+    on = np.all([a > 0 for a in alone], 0)
+    assert np.array_equal(found > 0, on) and on.mean() > .8
+    low, high = np.min(alone, 0), np.max(alone, 0)
+    assert (found[on] >= low[on]).all() and (found[on] <= high[on]).all()
+    assert np.array_equal(ink.blend([alone[1]]), alone[1])
+    with pytest.raises(ValueError):
+        ink.read_sheet(tmp_path / "odd", Scroll(), wavy(), 10, {"tiny": with_tiles(reader, 32)}, 1.5, log=None)
 
 
 @pytest.mark.parametrize("zoom", [1, 2])

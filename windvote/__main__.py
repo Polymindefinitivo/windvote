@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from . import check as checking
-from . import export, ink, lines, opendata, pipeline, render, sheet
+from . import export, ink, letters, lines, opendata, pipeline, render, sheet
 
 
 def main():
@@ -59,7 +59,8 @@ def main():
     read.add_argument("folder", help="tifxyz folder, best after `settle`")
     read.add_argument("output", help="folder to write one .npy and one .png per model to; an interrupted run carries on from it")
     read.add_argument("--model", nargs="+", required=True, help="checkpoints, e.g. argus-v3.pth reader-v4.pth")
-    read.add_argument("--zoom", type=int, default=1, help="2 for small handwriting, letters of 2-3 mm")
+    read.add_argument("--zoom", type=float, nargs="+", default=[1.], help="how much closer to look: 2 for small handwriting, letters "
+                      "of 2-3 mm; several, e.g. 1 1.5 2, are read one after the other and averaged")
     read.add_argument("--shift", type=float, default=ink.ON_THE_INK, help="fit voxels outwards from the mesh to the layers read")
     read.add_argument("--part", type=int, nargs=4, metavar=("R0", "R1", "C0", "C1"), help="only these rows and columns of the mesh")
     found = commands.add_parser("lines", help="are there lines of writing on an ink map?  Their pitch, slope and how sure, piece by piece")
@@ -74,8 +75,50 @@ def main():
     better.add_argument("--weight", type=float, default=lines.WEIGHT, help="how much the lines count; 0 changes nothing")
     better.add_argument("--guide", nargs="+", help="other maps of the same sheet and size (the map itself may be one of them): "
                         "the lines are found on their mean, which shows them better")
+    greek = commands.add_parser("letters", help="is it Greek?  Reads an ink map with a reader that was never shown any Greek (needs PyTorch, not a GPU)")
+    greek.add_argument("map", help="ink map, rows along the writing: png, tif or npy, 0 where there is no papyrus")
+    greek.add_argument("--um", type=float, required=True, help="pixel size of the map in micrometres")
+    greek.add_argument("--tall", type=float, help="height of the letters in mm (default: measured on the map)")
+    greek.add_argument("--shuffles", type=int, default=200, help="how sure: the same pieces of papyrus in that many random orders")
+    greek.add_argument("--picture", help="png to write: every line laid straight, with the letters read under it")
+    greek.add_argument("--find", nargs="+", metavar="WORD", help="Greek words to look for, e.g. ἡδονή: where they are likeliest, and what chance would give")
+    greek.add_argument("--pupil", action="store_true", help="read and find with the second reader, which learned its letters with the help of "
+                       "Greek: it errs less.  The test is made with the first one all the same")
+    greek.add_argument("--quiet", action="store_true", help="only the test, not the letters")
     args = parser.parse_args()
 
+    if args.command == "letters":
+        ink_map = lines.load(args.map)
+        found = lines.field(ink_map, args.um / 1000)
+        tall = args.tall or letters.height(ink_map, args.um / 1000, found)
+        strips = letters.strips(ink_map, args.um / 1000, tall, found)
+        if not strips:
+            print("no lines of writing found")
+            return
+        reader = letters.Reader()                                       # the witness, which was never shown any Greek
+        scribe = letters.Reader(letters.PUPIL) if args.pupil else reader
+        read = [scribe(strip) for strip in strips]
+        print(f"{len(strips)} lines, {sum(s.there.sum() * abs(np.median(np.diff(s.x))) for s in strips) / 1000:.2f} m, "
+              f"{found[2]:.2f} mm apart, letters {tall:.1f} mm tall")
+        if not args.quiet:
+            books = letters.greek()
+            for strip, chances in zip(strips, read):
+                print(f"{strip.line:4d}  {letters.words(letters.spell(chances))}")
+                print(f"      {letters.words(letters.guess(chances, books))}   (with the help of Greek)")
+        print("held          letters   fits Greek, per letter      z")
+        for how, part in letters.test(strips, reader, args.shuffles).items():
+            print(f"{how:12s} {part['letters']:8d} {part['gain']:16.3f} {part['z']:16.1f}")
+        for word in args.find or ():
+            places = sorted(((*hit, k) for k, chances in enumerate(read) for hit in letters.search(chances, word, scribe)), reverse=True)
+            chance = letters.worth(read, word, scribe)
+            print(f"{word}: other orders of the same letters reach {chance[0]:.1f} at best on this map" if len(chance) else f"{word}:")
+            for score, first, last, k in places[:5]:
+                x = strips[k].x[min(int((first + last) / 2 * letters.STEP), len(strips[k].x) - 1)]
+                seen = [q for q in letters.spell(read[k]) if first - 3 <= q[1] <= last + 3]
+                print(f"  {score:5.1f}  line {strips[k].line}, {x:.0f} mm from the left: {letters.words(seen)}")
+        if args.picture:
+            letters.picture(args.picture, strips, read, scribe.late)
+        return
     if args.command == "lines":
         ink_map = lines.load(args.map)
         rows = lines.survey(ink_map, args.um / 1000, args.window, args.window / 2, shuffles=args.shuffles)
@@ -119,7 +162,10 @@ def main():
         if args.part:
             points = points[slice(*args.part[:2]), slice(*args.part[2:])]
         readers = {Path(path).stem: ink.Reader(path) for path in args.model}
-        for name, image in ink.read_sheet(args.output, opendata.Scroll(args.scroll), points, step, readers, args.zoom, args.shift).items():
+        scroll = opendata.Scroll(args.scroll)
+        images = (ink.read_sheet(args.output, scroll, points, step, readers, args.zoom[0], args.shift) if len(args.zoom) == 1
+                  else ink.read_zooms(args.output, scroll, points, step, readers, args.zoom, args.shift))
+        for name, image in images.items():
             ink.save_picture(Path(args.output) / f"{name}.png", image)
         return
     result = sheet.load(args.result)

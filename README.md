@@ -68,6 +68,22 @@ read letters. [How it works, every number, and the limits](docs/lines.md).
 
 ![Before and after, on four scrolls](docs/lines_before_after.png)
 
+## It says whether there is Greek on a map
+
+`windvote letters` reads an ink map with a reader that was never shown a word of Greek. It learned from lines of capitals that a
+computer drew in random order. So if the letters it reports follow each other the way Greek letters do, the Greek was on the
+papyrus. No labels, no GPU, a few seconds for a segment.
+
+```
+python -m windvote letters ink.jpg --um 19.2 --picture read.png --find πορφύρας
+```
+
+On all 911 published ink maps of 13 scrolls it finds Greek (z > 5) on 58, and on none of the 1,761 controls: the same maps in a
+mirror, upside down or flipped. On 502 letters with a published transcription it errs in 35 %, a second reader that has seen Greek in 30 %.
+The same number says, without any transcription, which of two maps of a segment can be read better; and `--find` looks for a word:
+it finds πορφύρας, the first word ever read inside a closed scroll, on all four maps that show the place.
+[How it works, every number, and the limits](docs/letters.md).
+
 ## It follows the sheet
 
 PHerc0332 (Scroll 3) cut at one height. The blue curve is the whole sheet, 56 turns, as one line.
@@ -232,3 +248,5 @@ code and ran the experiments. Questions and reports of scrolls where it fails ar
 ## Licence
 
 MIT. The maps and scans belong to the Vesuvius Challenge open data and have their own licences.
+`windvote/greek.npz` holds letter counts made from Greek texts of the
+[Perseus Digital Library](https://github.com/PerseusDL/canonical-greekLit) and is, like them, under CC BY-SA 4.0.
